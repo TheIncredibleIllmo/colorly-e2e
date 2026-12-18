@@ -59,3 +59,7 @@ This proves that the page asks for the camera, shows the stream, reads the guide
 - Workers are set to 2 in `playwright.config.ts`. The dev server compiles each page on first visit, and with more workers the sign-out and camera tests become flaky. Against a built app (`npm run build && npm start`) more workers are fine.
 - Not covered locally: changing a person's role (the API also writes it to Entra) and the real Microsoft sign-in page.
 - The tests find things by the `data-testid`s of colorly-web: change a test id there and the test here together (two pull requests, web first).
+
+## Contributing
+
+Work on a feature branch and open a pull request; `main` is protected (`protect-main` ruleset: pull request, squash merge, linear history, and the `colorly-e2e-ci` check once it is required). A test that fails only on the phone project usually means a layout that is hidden or covered at that width: run `npx playwright test --project=phone <file>` and open the trace.
