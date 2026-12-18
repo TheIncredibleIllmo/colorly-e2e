@@ -1,0 +1,43 @@
+# PR validation for colorly-e2e: install, type check, and list every test (which compiles them all).
+# It does not run the tests: that needs the API (Docker, the AppHost) and the web app. Run them locally
+# (docs/running-the-tests.md); a run against the dev environment will get its own pipeline.
+# No secrets, service connections or deployment steps belong in this file: it runs code from pull requests.
+# Registered in Azure DevOps as colorly-e2e-ci. Triggers only on pull requests into main.
+trigger: none # pushes to main change nothing that is deployed
+
+pr:
+  autoCancel: true
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  npm_config_cache: $(Pipeline.Workspace)/.npm
+
+steps:
+  - task: UseNode@1
+    displayName: Install Node.js
+    inputs:
+      version: 24.x
+
+  - task: Cache@2
+    displayName: Cache npm downloads
+    inputs:
+      key: 'npm | "$(Agent.OS)" | package-lock.json'
+      path: $(npm_config_cache)
+
+  - script: npm ci
+    displayName: Install packages
+
+  - script: npm run typecheck
+    displayName: Type check
+    timeoutInMinutes: 5
+
+  - script: npm run list
+    displayName: List the tests (compiles them all)
+    timeoutInMinutes: 5
+    env:
+      E2E_SIGNING_KEY: list-only-not-a-secret-0123456789abcdef # the config needs a value to load; nothing signs in
