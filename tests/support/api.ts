@@ -5,11 +5,11 @@ import { CAMERA_HEX } from './camera';
 export const API_URL = process.env.API_URL ?? 'http://localhost:15180';
 const SIGNING_KEY = process.env.E2E_SIGNING_KEY ?? '';
 
-/** A token the API's Development build accepts (colorly-api: E2E:SigningKey). The same claims as an Entra token. */
+/** A token the API's Development build accepts (colorlyb-api: E2E:SigningKey). The same claims as an Entra token. */
 export async function mintToken(userId: string, role?: 'Admin'): Promise<string> {
   const claims: Record<string, unknown> = { oid: userId, scp: 'access_as_user', name: userId };
   if (role) claims.roles = [role];
-  return new SignJWT(claims).setProtectedHeader({ alg: 'HS256' }).setIssuer('colorly-e2e').setExpirationTime('1h').sign(new TextEncoder().encode(SIGNING_KEY));
+  return new SignJWT(claims).setProtectedHeader({ alg: 'HS256' }).setIssuer('colorlyb-e2e').setExpirationTime('1h').sign(new TextEncoder().encode(SIGNING_KEY));
 }
 
 export type SeededPaint = { id: number; name: string; brandCode: string; brand: string; brandId: number; category: string; hex: string };

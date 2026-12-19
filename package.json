@@ -1,8 +1,8 @@
 {
-  "name": "colorly-e2e",
+  "name": "colorlyb-e2e",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser tests (Playwright) for Colorly: the web app and the API together.",
+  "description": "Browser tests (Playwright) for Colorlyb: the web app and the API together.",
   "scripts": {
     "test": "playwright test",
     "test:ui": "playwright test --ui",

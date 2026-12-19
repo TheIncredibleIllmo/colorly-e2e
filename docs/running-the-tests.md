@@ -1,11 +1,11 @@
 # Running the tests
 
-The tests in `tests/` drive a real browser against the real web app and the real API. They cover journeys: sign in, put a paint in Favorites, count the pots in Existences, and so on. Anything that fits in one component is a Vitest test in [colorly-web](https://github.com/TheIncredibleIllmo/colorly-web). The overall plan is in [testing-strategy.md](https://github.com/TheIncredibleIllmo/colorly-api/blob/main/docs/testing/testing-strategy.md).
+The tests in `tests/` drive a real browser against the real web app and the real API. They cover journeys: sign in, put a paint in Favorites, count the pots in Existences, and so on. Anything that fits in one component is a Vitest test in [colorlyb-web](https://github.com/TheIncredibleIllmo/colorlyb-web). The overall plan is in [testing-strategy.md](https://github.com/TheIncredibleIllmo/colorlyb-api/blob/main/docs/testing/testing-strategy.md).
 
 ## Run them locally
 
-1. Start the API with the test key (in `colorly-api`): `E2E__SigningKey=<at least 32 characters> dotnet run --project Colorly.AppHost` (Docker needed).
-2. Start the web app (in `colorly-web`, after `cp .env.example .env.local`) with the same key: `E2E_SIGNING_KEY=<same value> npm run dev`. Or let Playwright do it: set `COLORLY_WEB_DIR=../colorly-web` below and it starts (and stops) the dev server itself.
+1. Start the API with the test key (in `colorlyb-api`): `E2E__SigningKey=<at least 32 characters> dotnet run --project Colorlyb.AppHost` (Docker needed).
+2. Start the web app (in `colorlyb-web`, after `cp .env.example .env.local`) with the same key: `E2E_SIGNING_KEY=<same value> npm run dev`. Or let Playwright do it: set `COLORLYB_WEB_DIR=../colorlyb-web` below and it starts (and stops) the dev server itself.
 3. In this repo: `npm install`, `npx playwright install chromium`, then `E2E_SIGNING_KEY=<same value> npm test`.
 
 | Variable | Default | Meaning |
@@ -13,7 +13,7 @@ The tests in `tests/` drive a real browser against the real web app and the real
 | `E2E_SIGNING_KEY` | none, required | Same value as the API's `E2E__SigningKey` and the web app's `E2E_SIGNING_KEY` |
 | `BASE_URL` | `http://localhost:3000` | Where the web app is |
 | `API_URL` | `http://localhost:15180` | Where the API is (used to seed test data) |
-| `COLORLY_WEB_DIR` | not set | The colorly-web folder; set: Playwright starts its dev server |
+| `COLORLYB_WEB_DIR` | not set | The colorlyb-web folder; set: Playwright starts its dev server |
 
 `npm run test:ui` opens Playwright's UI. A failed test keeps a screenshot and a trace in `test-results/` (`npx playwright show-trace <file>`). The HTML report is in `playwright-report/`. Every test runs twice: the `desktop` project and the `phone` project (a Pixel 7 screen).
 
@@ -23,14 +23,14 @@ Only local is set up. The test sign-in works only where the API runs in Developm
 
 ## The pipeline
 
-`colorly-e2e-ci` (Azure Pipelines, `azure-pipelines/ci.yml`) runs on every pull request into `main`: install, type check, and `playwright test --list`, which compiles every test. It does not run the tests (they need the API with Docker and the web app); running them in CI is the next step. The check is required by the `protect-main` ruleset on GitHub.
+`colorlyb-e2e-ci` (Azure Pipelines, `azure-pipelines/ci.yml`) runs on every pull request into `main`: install, type check, and `playwright test --list`, which compiles every test. It does not run the tests (they need the API with Docker and the web app); running them in CI is the next step. The check is required by the `protect-main` ruleset on GitHub.
 
 ## Signing in without Microsoft
 
 Entra's sign-in page asks for a real account and a code, and Microsoft may block automated sign-in, so a browser test cannot use it. Instead both sides have a test mode, switched on by the **same secret key**:
 
-- **API** (`E2E:SigningKey`, Development only): accepts tokens signed with the key. See [authentication-strategy.md](https://github.com/TheIncredibleIllmo/colorly-api/blob/main/docs/auth/authentication-strategy.md#signing-in-from-browser-tests-playwright).
-- **Web** (`E2E_SIGNING_KEY`): `src/lib/auth.ts` (in colorly-web) swaps Entra for a "credentials" provider and mints the access token itself (the claims an Entra token has: `oid`, `scp`, `roles`). The app refuses to start if both this key and `ENTRA_CLIENT_ID` are set.
+- **API** (`E2E:SigningKey`, Development only): accepts tokens signed with the key. See [authentication-strategy.md](https://github.com/TheIncredibleIllmo/colorlyb-api/blob/main/docs/auth/authentication-strategy.md#signing-in-from-browser-tests-playwright).
+- **Web** (`E2E_SIGNING_KEY`): `src/lib/auth.ts` (in colorlyb-web) swaps Entra for a "credentials" provider and mints the access token itself (the claims an Entra token has: `oid`, `scp`, `roles`). The app refuses to start if both this key and `ENTRA_CLIENT_ID` are set.
 
 A test calls `signInAs()` (`tests/fixtures.ts`), which posts to that provider and keeps the session cookie in the browser. Each test gets a brand-new user, so tests never share favorites or Existences. `signInAs({ role: 'Admin' })` makes an Admin.
 
@@ -58,8 +58,8 @@ This proves that the page asks for the camera, shows the stream, reads the guide
 - A second person in a test gets their own browser context (`browser.newContext()` and `signIn`), never a cleared cookie in the same one: a request still in flight can write the old cookie back.
 - Workers are set to 2 in `playwright.config.ts`. The dev server compiles each page on first visit, and with more workers the sign-out and camera tests become flaky. Against a built app (`npm run build && npm start`) more workers are fine.
 - Not covered locally: changing a person's role (the API also writes it to Entra) and the real Microsoft sign-in page.
-- The tests find things by the `data-testid`s of colorly-web: change a test id there and the test here together (two pull requests, web first).
+- The tests find things by the `data-testid`s of colorlyb-web: change a test id there and the test here together (two pull requests, web first).
 
 ## Contributing
 
-Work on a feature branch and open a pull request; `main` is protected (`protect-main` ruleset: pull request, squash merge, linear history, and the `colorly-e2e-ci` check once it is required). A test that fails only on the phone project usually means a layout that is hidden or covered at that width: run `npx playwright test --project=phone <file>` and open the trace.
+Work on a feature branch and open a pull request; `main` is protected (`protect-main` ruleset: pull request, squash merge, linear history, and the `colorlyb-e2e-ci` check once it is required). A test that fails only on the phone project usually means a layout that is hidden or covered at that width: run `npx playwright test --project=phone <file>` and open the trace.

@@ -1,6 +1,6 @@
-# colorly-e2e
+# colorlyb-e2e
 
-Browser tests (Playwright) for Colorly. They drive [colorly-web](https://github.com/TheIncredibleIllmo/colorly-web) against [colorly-api](https://github.com/TheIncredibleIllmo/colorly-api), signing in without Microsoft's page and using a fake camera. Desktop and phone (Pixel 7) projects.
+Browser tests (Playwright) for Colorlyb. They drive [colorlyb-web](https://github.com/TheIncredibleIllmo/colorlyb-web) against [colorlyb-api](https://github.com/TheIncredibleIllmo/colorlyb-api), signing in without Microsoft's page and using a fake camera. Desktop and phone (Pixel 7) projects.
 
 ```bash
 npm install && npx playwright install chromium

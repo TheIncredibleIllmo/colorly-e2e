@@ -8,7 +8,7 @@ if (!signingKey) throw new Error('Set E2E_SIGNING_KEY (at least 32 characters) t
 
 const baseURL = process.env.BASE_URL ?? 'http://localhost:3000'; // the API's CORS allows http://localhost:3000
 const apiUrl = process.env.API_URL ?? 'http://localhost:15180';
-const webDir = process.env.COLORLY_WEB_DIR; // set: start the web app's dev server from this folder
+const webDir = process.env.COLORLYB_WEB_DIR; // set: start the web app's dev server from this folder
 
 export default defineConfig({
   testDir: './tests',

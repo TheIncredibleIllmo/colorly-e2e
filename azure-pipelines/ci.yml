@@ -1,8 +1,8 @@
-# PR validation for colorly-e2e: install, type check, and list every test (which compiles them all).
+# PR validation for colorlyb-e2e: install, type check, and list every test (which compiles them all).
 # It does not run the tests: that needs the API (Docker, the AppHost) and the web app. Run them locally
 # (docs/running-the-tests.md); a run against the dev environment will get its own pipeline.
 # No secrets, service connections or deployment steps belong in this file: it runs code from pull requests.
-# Registered in Azure DevOps as colorly-e2e-ci. Triggers only on pull requests into main.
+# Registered in Azure DevOps as colorlyb-e2e-ci. Triggers only on pull requests into main.
 trigger: none # pushes to main change nothing that is deployed
 
 pr:

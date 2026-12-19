@@ -14,6 +14,6 @@ export async function signIn(context: BrowserContext, person: Person): Promise<v
   if (!response.ok()) throw new Error(`Test sign-in failed: ${response.status()} ${await response.text()}`);
   if (!person.showTour) {
     // The tour's "seen" flag lives in localStorage (src/features/onboarding): set it before any page script runs.
-    await context.addInitScript(() => localStorage.setItem('colorly:onboarding', JSON.stringify({ state: { hasCompletedTour: true }, version: 0 })));
+    await context.addInitScript(() => localStorage.setItem('colorlyb:onboarding', JSON.stringify({ state: { hasCompletedTour: true }, version: 0 })));
   }
 }
