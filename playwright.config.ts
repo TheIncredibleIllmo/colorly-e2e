@@ -44,6 +44,7 @@ export default defineConfig({
         timeout: 120_000,
         env: {
           E2E_SIGNING_KEY: signingKey,
+          ENTRA_CLIENT_ID: '', // a real sign-in in .env.local would make the app refuse to start: the test sign-in replaces Entra
           AUTH_SECRET: process.env.AUTH_SECRET ?? 'e2e-only-auth-secret-not-used-anywhere-else',
           AUTH_URL: baseURL,
           NEXT_PUBLIC_API_URL: apiUrl,
