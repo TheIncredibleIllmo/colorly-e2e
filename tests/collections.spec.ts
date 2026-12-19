@@ -35,7 +35,7 @@ test.describe('favorites and Existences', () => {
     await expect(page.getByTestId('collection-empty')).toBeVisible();
   });
 
-  test('Existences show how many pots of each paint: 1 Shiny Skin, 2 Off-White, 1 Khaki', async ({ page, signInAs, paints }) => {
+  test('Existences show how many pots of each paint as text, and the paint dialog edits it: 1 Shiny Skin, 2 Off-White, 1 Khaki', async ({ page, signInAs, paints }) => {
     await signInAs();
     await page.goto(listUrl(paints[0]));
     for (const paint of paints) {
@@ -44,18 +44,24 @@ test.describe('favorites and Existences', () => {
     }
 
     await page.goto('/en/existences');
-    await expect(row(page, paints[0]).getByTestId('quantity-value')).toHaveText('1');
+    await expect(row(page, paints[0]).getByTestId('pot-count')).toHaveText('1 pot');
+    await expect(row(page, paints[0]).getByRole('button', { name: 'One more pot' })).toHaveCount(0); // the list only shows the count
 
+    // The count is edited in the paint's dialog.
+    await row(page, paints[1]).getByRole('button').first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('quantity-value')).toHaveText('1');
     const saved = page.waitForResponse((response) => response.url().includes('quantity=2') && response.ok());
-    await row(page, paints[1]).getByRole('button', { name: 'One more pot' }).click();
+    await dialog.getByRole('button', { name: 'One more pot' }).click();
     await saved;
-    await expect(row(page, paints[1]).getByTestId('quantity-value')).toHaveText('2');
-    await expect(row(page, paints[1]).getByRole('button', { name: 'One less pot' })).toBeEnabled();
-    await expect(row(page, paints[0]).getByRole('button', { name: 'One less pot' })).toBeDisabled(); // one is the least
+    await expect(dialog.getByTestId('quantity-value')).toHaveText('2');
+    await expect(dialog.getByRole('button', { name: 'One less pot' })).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(row(page, paints[1]).getByTestId('pot-count')).toHaveText('2 pots');
 
     await page.reload(); // the counts were saved, not just shown
-    await expect(row(page, paints[0]).getByTestId('quantity-value')).toHaveText('1');
-    await expect(row(page, paints[1]).getByTestId('quantity-value')).toHaveText('2');
-    await expect(row(page, paints[2]).getByTestId('quantity-value')).toHaveText('1');
+    await expect(row(page, paints[0]).getByTestId('pot-count')).toHaveText('1 pot');
+    await expect(row(page, paints[1]).getByTestId('pot-count')).toHaveText('2 pots');
+    await expect(row(page, paints[2]).getByTestId('pot-count')).toHaveText('1 pot');
   });
 });
