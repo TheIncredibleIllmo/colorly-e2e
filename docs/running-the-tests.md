@@ -74,3 +74,4 @@ When a run **passes**, `tests/support/cleanup-reporter.ts` (a Playwright reporte
 
 The script is found at `../colorly-api`; set `COLORLY_API_DIR` if the folder is elsewhere. A cleanup that fails is reported in the run's output and never fails the run. The azure pipeline does not run the tests (no database there), so it has nothing to clean. The decision logic is tested in `tests/cleanup-plan.spec.ts`.
 
+Do not pass `--reporter=...` on the command line: it replaces the reporters in `playwright.config.ts`, the cleanup one included. One test user, `e2e-cleanup`, is left on purpose: the reindex call is made as that Admin, and the same id is reused every run, so it does not grow.

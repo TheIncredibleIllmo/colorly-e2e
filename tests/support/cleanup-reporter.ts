@@ -42,7 +42,7 @@ export default class CleanupReporter implements Reporter {
 
     try {
       const { stdout } = await run('bash', [plan.script, '--apply'], { timeout: 120_000 });
-      const removed = stdout.split('\n').filter((line) => /^(users|brands|paints|imports|recipes) \|/.test(line.trim())).map((line) => line.replace(/\s*\|\s*/, ' ').trim());
+      const removed = stdout.split('\n').map((line) => line.trim()).filter((line) => /^(users|brands|paints|imports|recipes)\s+\d+$/.test(line)).map((line) => line.replace(/\s+/, ': '));
       console.log(`[cleanup] Removed the test data from the database (${removed.join(', ') || 'done'}).`);
     } catch (error) {
       return console.log(`[cleanup] Could not remove the test data: ${(error as Error).message.split('\n')[0]}. Run colorly-api/scripts/purge-e2e-data.sh --apply yourself.`);
