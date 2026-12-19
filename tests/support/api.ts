@@ -78,3 +78,21 @@ export async function seedBrand(request: APIRequestContext, runId: string, categ
   }
   return brand;
 }
+
+/** One paint of a brand-new category, as an Admin, for a test that deletes it: the shared seeded paints must stay. */
+export async function createPaint(request: APIRequestContext, name: string, brandCode: string): Promise<{ id: number; name: string }> {
+  const headers = { Authorization: `Bearer ${await mintToken('e2e-seeder', 'Admin')}` };
+  const brands = (await (await request.get(`${API_URL}/api/v1/brands`)).json()) as { id: number; name: string }[];
+  const vallejo = brands.find((brand) => brand.name === 'Vallejo');
+  if (!vallejo) throw new Error('The API has no Vallejo brand: is it migrated?');
+  const response = await request.post(`${API_URL}/api/v1/paints`, { headers, data: { brandId: vallejo.id, name, hexCode: '#7A4B6E', brandCode, category: 'E2E Deleted' } });
+  if (!response.ok()) throw new Error(`Creating "${name}" failed: ${response.status()} ${await response.text()}`);
+  return { id: ((await response.json()) as { id: number }).id, name };
+}
+
+/** Soft-deletes paints as an Admin, the way the Admin screen does. */
+export async function deletePaintsAsAdmin(request: APIRequestContext, ids: number[]): Promise<void> {
+  const headers = { Authorization: `Bearer ${await mintToken('e2e-seeder', 'Admin')}` };
+  const response = await request.post(`${API_URL}/api/v1/admin/paints/delete`, { headers, data: { ids } });
+  if (!response.ok()) throw new Error(`Deleting paints failed: ${response.status()} ${await response.text()}`);
+}
