@@ -75,3 +75,9 @@ When a run **passes**, `tests/support/cleanup-reporter.ts` (a Playwright reporte
 The script is found at `../colorly-api`; set `COLORLY_API_DIR` if the folder is elsewhere. A cleanup that fails is reported in the run's output and never fails the run. The azure pipeline does not run the tests (no database there), so it has nothing to clean. The decision logic is tested in `tests/cleanup-plan.spec.ts`.
 
 Do not pass `--reporter=...` on the command line: it replaces the reporters in `playwright.config.ts`, the cleanup one included. One test user, `e2e-cleanup`, is left on purpose: the reindex call is made as that Admin, and the same id is reused every run, so it does not grow.
+
+## Your own `.env.local` does not matter
+
+The tests never depend on the web app's `.env.local` (the only file that is not in git). When Playwright starts the web app (`COLORLY_WEB_DIR`), it sets every variable the app reads, and blanks the Entra ones, so a real sign-in or a profile link in `.env.local` changes nothing. The one thing it cannot override is a dev server you already started: Playwright reuses a server found on the port, and one started with a real Entra sign-in refuses the test sign-in. Stop it, or start it with `E2E_SIGNING_KEY` set (the app then refuses to start if `ENTRA_CLIENT_ID` is also set, so blank it for that command: `ENTRA_CLIENT_ID= E2E_SIGNING_KEY=... npm run dev`).
+
+The search rebuild is limited to one every 5 minutes. Two runs closer than that purge the data both times, but the second leaves the search index stale, and the run's output says so (`429`): rebuild it from Admin > Import > Rebuild search index.
