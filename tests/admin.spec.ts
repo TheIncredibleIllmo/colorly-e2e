@@ -76,7 +76,7 @@ test.describe('Admin', () => {
     await expect(row.getByTestId('brand-status')).toHaveText('Retired');
   });
 
-  test('import: upload a CSV, see a failed row, cancel it', async ({ page, signInAs }) => {
+  test('import: upload a CSV, see a failed row, undo it', async ({ page, signInAs }) => {
     await signInAs({ role: 'Admin' });
     await page.goto('/en/admin');
     await byId(page, 'tab-import').click();
@@ -91,8 +91,13 @@ test.describe('Admin', () => {
     await expect(card.getByTestId('import-status')).toHaveText('Completed', { timeout: 30_000 });
     await expect(card.getByTestId('import-totals')).toContainText('1 failed');
     await expect(card.getByTestId('import-errors')).toBeVisible();
+    // A finished import keeps a full progress bar, says when it was uploaded, and offers Undo (Cancel is for one that runs).
+    await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
+    await expect(card.getByTestId('import-uploaded')).toContainText('Uploaded');
+    await expect(card.getByTestId('cancel-import')).toHaveText('Undo import');
 
     await card.getByTestId('cancel-import').click();
+    await expect(page.getByRole('alertdialog')).toContainText('Undo this import?');
     await page.getByTestId('confirm-cancel-import').click();
     await expect(card.getByTestId('import-status')).toHaveText('Cancelled', { timeout: 30_000 });
 
@@ -130,6 +135,42 @@ test.describe('Admin', () => {
     await page.getByTestId('paint-discontinued').check();
     await page.getByTestId('save-paint').click();
     await expect(row).toContainText('Discontinued');
+  });
+
+  test('paints: the newest come first, with the date they were uploaded', async ({ page, signInAs, request }) => {
+    await signInAs({ role: 'Admin' });
+    // Two paints one after the other through the API: the second must be listed above the first.
+    const { mintToken, API_URL } = await import('./support/api');
+    const headers = { Authorization: `Bearer ${await mintToken('e2e-seeder', 'Admin')}` };
+    const brands = (await (await request.get(`${API_URL}/api/v1/brands`)).json()) as { id: number; name: string }[];
+    const vallejo = brands.find((brand) => brand.name === 'Vallejo')!;
+    const stamp = Date.now().toString(36);
+    const names = [`Newest A ${stamp}`, `Newest B ${stamp}`];
+    for (const [index, name] of names.entries()) {
+      const response = await request.post(`${API_URL}/api/v1/paints`, { headers, data: { brandId: vallejo.id, name, hexCode: '#445566', brandCode: `E2EN-${stamp}-${index}`, category: `E2E Newest ${stamp}` } });
+      expect(response.ok()).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 1100)); // CreatedAt is kept to the second at its coarsest: keep them apart
+    }
+
+    await page.goto('/en/admin');
+    await expect(byId(page, 'admin-paint-row').first()).toBeVisible();
+    await expect(byId(page, 'paints-tab').getByRole('columnheader', { name: 'Uploaded' })).toBeVisible();
+    const rows = await byId(page, 'admin-paint-row').allInnerTexts();
+    const positions = names.map((name) => rows.findIndex((text) => text.includes(name)));
+    expect(positions[0]).toBeGreaterThanOrEqual(0);
+    expect(positions[1]).toBeGreaterThanOrEqual(0);
+    expect(positions[1]).toBeLessThan(positions[0]); // B was added after A
+    await expect(byId(page, 'admin-paint-row').filter({ hasText: names[1] }).getByTestId('admin-paint-uploaded')).not.toHaveText('—');
+  });
+
+  test('brands: the logo is chosen with a button, and its file name is shown', async ({ page, signInAs }) => {
+    await signInAs({ role: 'Admin' });
+    await page.goto('/en/admin');
+    await byId(page, 'tab-brands').click();
+    await byId(page, 'add-brand').click();
+    await expect(page.getByTestId('choose-logo')).toHaveText('Choose logo');
+    await page.getByTestId('brand-logo').setInputFiles({ name: 'my-logo.png', mimeType: 'image/png', buffer: Buffer.from('x') });
+    await expect(page.getByTestId('brand-logo-name')).toHaveText('my-logo.png');
   });
 
   test('paints: add bottles with barcodes, see them again on edit, remove one', async ({ page, signInAs }) => {

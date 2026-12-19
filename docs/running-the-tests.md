@@ -38,7 +38,7 @@ What this does not test: the Microsoft-hosted page itself and the redirect to it
 
 ## Test data
 
-Paints are created once per worker through the API as an Admin (`seedPaints` in `tests/support/api.ts`), with names and a brand category unique to the run, so repeated runs on the same database never collide. Tests list that category instead of searching, because the search is typo tolerant and would match more than one paint. The paints stay in the local database.
+Paints are created once per worker through the API as an Admin (`seedPaints` in `tests/support/api.ts`), with names and a brand category unique to the run, so repeated runs on the same database never collide. Tests list that category instead of searching, because the search is typo tolerant and would match more than one paint. The paints stay in the local database. So do the test users, the brands named `E2E Brand …` (made by the brand-page and No-color tests through `seedBrand`) and the imports: `scripts/purge-e2e-data.sh` in [colorly-api](https://github.com/TheIncredibleIllmo/colorly-api/blob/main/scripts/purge-e2e-data.sh) removes them all from the local database (a dry run by default; `--apply` deletes), see [database-seeding](https://github.com/TheIncredibleIllmo/colorly-api/blob/main/docs/workflows/database-seeding.md#cleaning-up-after-the-browser-tests).
 
 ## The camera
 
