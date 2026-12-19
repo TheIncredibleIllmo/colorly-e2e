@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { createPaint } from './support/api';
 import { signIn } from './support/auth';
 
 /** Next keeps the screens you came from alive but hidden, so a test id can match there too: only the visible one counts. */
@@ -210,5 +211,39 @@ test.describe('Admin', () => {
     await expect(page.getByTestId('paint-form')).toHaveCount(0);
     await row.getByTestId('edit-paint').click();
     await expect(page.getByTestId('bottle-row')).toHaveCount(1);
+  });
+  test('paints: delete one with its trash button, then two ticked ones at once', async ({ page, signInAs, request }) => {
+    await signInAs({ role: 'Admin' });
+    const stamp = Date.now().toString(36);
+    const [single, firstOfTwo, secondOfTwo, kept] = await Promise.all(
+      ['Single', 'PairA', 'PairB', 'Kept'].map((label, index) => createPaint(request, `Delete ${label} ${stamp}`, `E2ED-${stamp}-${index}`)),
+    );
+
+    await page.goto('/en/admin');
+    const search = byId(page, 'paints-search');
+    const rowOf = (paint: { name: string }) => byId(page, 'admin-paint-row').filter({ hasText: paint.name });
+
+    // One paint, with the trash button on its row and the confirmation.
+    await search.fill(`Delete ${stamp}`);
+    await expect(byId(page, 'admin-paint-row')).toHaveCount(4);
+    await rowOf(single).getByTestId('delete-paint').click();
+    await byId(page, 'confirm-delete-paints').click();
+    await expect(rowOf(single)).toHaveCount(0);
+    await expect(byId(page, 'admin-paint-row')).toHaveCount(3);
+
+    // Two ticked paints at once; the third stays.
+    await rowOf(firstOfTwo).getByTestId('select-paint').click();
+    await rowOf(secondOfTwo).getByTestId('select-paint').click();
+    await expect(byId(page, 'delete-selected')).toContainText('(2)');
+    await byId(page, 'delete-selected').click();
+    await byId(page, 'confirm-delete-paints').click();
+    await expect(byId(page, 'admin-paint-row')).toHaveCount(1);
+    await expect(rowOf(kept)).toHaveCount(1);
+
+    // Gone after a reload too: the paints are hidden, not just removed from the screen.
+    await page.reload();
+    await byId(page, 'paints-search').fill(`Delete ${stamp}`);
+    await expect(byId(page, 'admin-paint-row')).toHaveCount(1);
+    await expect(rowOf(kept)).toHaveCount(1);
   });
 });

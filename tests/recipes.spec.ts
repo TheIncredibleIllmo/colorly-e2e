@@ -1,13 +1,13 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import type { SeededPaint } from './support/api';
+import { createPaint, deletePaintsAsAdmin } from './support/api';
 import { signIn } from './support/auth';
 
 /** Next keeps the screens you came from alive but hidden, so a test id can match there too: only the visible one counts. */
 const byId = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:visible`);
 
 /** Searches the picker for the paint's name and picks it. */
-async function addIngredient(page: Page, paint: SeededPaint) {
+async function addIngredient(page: Page, paint: { name: string }) {
   await byId(page, 'picker-search').fill(paint.name);
   await byId(page, 'picker-option').filter({ hasText: paint.name }).first().click();
 }
@@ -100,5 +100,38 @@ test.describe('recipes', () => {
     await byId(page, 'convert-go').click();
     await expect(byId(page, 'convert-result')).toBeVisible();
     await expect(byId(page, 'converted-row')).toHaveCount(1);
+  });
+  test("a deleted paint's ingredient is hidden and the owner is told", async ({ page, signInAs, request }) => {
+    const stamp = Date.now().toString(36);
+    const first = await createPaint(request, `Recipe Gone A ${stamp}`, `E2ER-${stamp}-0`);
+    const second = await createPaint(request, `Recipe Gone B ${stamp}`, `E2ER-${stamp}-1`);
+
+    await signInAs();
+    await page.goto('/en/recipes/new');
+    await byId(page, 'recipe-name').fill('Loses paints');
+    await addIngredient(page, first);
+    await addIngredient(page, second);
+    await setRatio(page, 0, '0.5');
+    await setRatio(page, 1, '0.5');
+    await byId(page, 'save-recipe').click();
+    await expect(byId(page, 'recipe-ingredient')).toHaveCount(2);
+    await expect(byId(page, 'missing-ingredients')).toHaveCount(0);
+    const url = page.url();
+
+    // An Admin deletes one paint: the recipe stays, with one line and a notice.
+    await deletePaintsAsAdmin(request, [first.id]);
+    await page.goto(url);
+    await expect(byId(page, 'recipe-ingredient')).toHaveCount(1);
+    await expect(byId(page, 'recipe-ingredient')).not.toContainText(first.name);
+    await expect(byId(page, 'missing-ingredients')).toContainText('1 ingredient was removed');
+    await page.goto('/en/recipes');
+    await expect(byId(page, 'recipe-missing')).toContainText('1 ingredient removed');
+
+    // And the other one: no lines are left, and converting is not offered.
+    await deletePaintsAsAdmin(request, [second.id]);
+    await page.goto(url);
+    await expect(byId(page, 'recipe-ingredient')).toHaveCount(0);
+    await expect(byId(page, 'missing-ingredients')).toContainText('All the ingredients were removed');
+    await expect(byId(page, 'convert-go')).toBeDisabled();
   });
 });
