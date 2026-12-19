@@ -38,7 +38,7 @@ What this does not test: the Microsoft-hosted page itself and the redirect to it
 
 ## Test data
 
-Paints are created once per worker through the API as an Admin (`seedPaints` in `tests/support/api.ts`), with names and a brand category unique to the run, so repeated runs on the same database never collide. Tests list that category instead of searching, because the search is typo tolerant and would match more than one paint. The paints stay in the local database. So do the test users, the brands named `E2E Brand …` (made by the brand-page and No-color tests through `seedBrand`) and the imports: `scripts/purge-e2e-data.sh` in [colorly-api](https://github.com/TheIncredibleIllmo/colorly-api/blob/main/scripts/purge-e2e-data.sh) removes them all from the local database (a dry run by default; `--apply` deletes), see [database-seeding](https://github.com/TheIncredibleIllmo/colorly-api/blob/main/docs/workflows/database-seeding.md#cleaning-up-after-the-browser-tests).
+Paints are created once per worker through the API as an Admin (`seedPaints` in `tests/support/api.ts`), with names and a brand category unique to the run, so repeated runs on the same database never collide. Tests list that category instead of searching, because the search is typo tolerant and would match more than one paint. Test data is cleaned up automatically (see below). Until then the paints stay in the local database, and so do the test users, the brands named `E2E Brand …` (made by the brand-page and No-color tests through `seedBrand`) and the imports: `scripts/purge-e2e-data.sh` in [colorly-api](https://github.com/TheIncredibleIllmo/colorly-api/blob/main/scripts/purge-e2e-data.sh) removes them all from the local database (a dry run by default; `--apply` deletes), see [database-seeding](https://github.com/TheIncredibleIllmo/colorly-api/blob/main/docs/workflows/database-seeding.md#cleaning-up-after-the-browser-tests).
 
 ## The camera
 
@@ -63,3 +63,14 @@ This proves that the page asks for the camera, shows the stream, reads the guide
 ## Contributing
 
 Work on a feature branch and open a pull request; `main` is protected (`protect-main` ruleset: pull request, squash merge, linear history, and the `colorly-e2e-ci` check once it is required). A test that fails only on the phone project usually means a layout that is hidden or covered at that width: run `npx playwright test --project=phone <file>` and open the trace.
+
+## Cleaning the database after a run
+
+When a run **passes**, `tests/support/cleanup-reporter.ts` (a Playwright reporter) runs `scripts/purge-e2e-data.sh --apply` from colorly-api and then calls `POST /api/v1/admin/search/reindex` so the search forgets the purged paints, so test data does not make the local database grow. It does not clean:
+
+- after a run that failed, timed out or was interrupted: the data stays so the failure can be looked into (run the purge script yourself when done);
+- when `E2E_KEEP_DATA=1`;
+- when `API_URL` is not `localhost` or `127.0.0.1`: the script only works on the AppHost's local SQL Server container, and nothing is ever purged elsewhere.
+
+The script is found at `../colorly-api`; set `COLORLY_API_DIR` if the folder is elsewhere. A cleanup that fails is reported in the run's output and never fails the run. The azure pipeline does not run the tests (no database there), so it has nothing to clean. The decision logic is tested in `tests/cleanup-plan.spec.ts`.
+

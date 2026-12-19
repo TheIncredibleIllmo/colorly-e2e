@@ -1,0 +1,58 @@
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import type { FullResult, Reporter } from '@playwright/test/reporter';
+import { API_URL, mintToken } from './api';
+
+const run = promisify(execFile);
+
+export type CleanupPlan =
+  | { clean: true; script: string }
+  | { clean: false; why: string };
+
+/**
+ * Whether the data the tests left in the local database should be removed now, and with which script. Only after a run
+ * that passed (a failed run keeps its data, so the failure can be looked into), only against the local API, and never
+ * when E2E_KEEP_DATA=1. The script lives in colorly-api: COLORLY_API_DIR, or the folder next to this repo.
+ */
+export function planCleanup(status: FullResult['status'], env: NodeJS.ProcessEnv, apiUrl: string, here: string): CleanupPlan {
+  if (env.E2E_KEEP_DATA === '1') return { clean: false, why: 'E2E_KEEP_DATA=1: the test data stays in the database.' };
+  if (status !== 'passed') return { clean: false, why: `The run did not pass (${status}): the test data stays so the failure can be looked into.` };
+  const host = new URL(apiUrl).hostname;
+  if (host !== 'localhost' && host !== '127.0.0.1') return { clean: false, why: `API_URL points at ${host}, not at the local API: nothing is cleaned there.` };
+  const apiDir = env.COLORLY_API_DIR ?? path.resolve(here, '../../../colorly-api');
+  const script = path.join(apiDir, 'scripts', 'purge-e2e-data.sh');
+  if (!existsSync(script)) return { clean: false, why: `The purge script was not found at ${script}. Set COLORLY_API_DIR to the colorly-api folder, or run it yourself.` };
+  return { clean: true, script };
+}
+
+/**
+ * After a passing run, removes the test data from the local database (colorly-api scripts/purge-e2e-data.sh --apply) and
+ * rebuilds the search index so it forgets the purged paints. A cleaning that fails is reported but never fails the run.
+ */
+export default class CleanupReporter implements Reporter {
+  printsToStdio() {
+    return false;
+  }
+
+  async onEnd(result: FullResult) {
+    const plan = planCleanup(result.status, process.env, API_URL, __dirname);
+    if (!plan.clean) return console.log(`[cleanup] ${plan.why}`);
+
+    try {
+      const { stdout } = await run('bash', [plan.script, '--apply'], { timeout: 120_000 });
+      const removed = stdout.split('\n').filter((line) => /^(users|brands|paints|imports|recipes) \|/.test(line.trim())).map((line) => line.replace(/\s*\|\s*/, ' ').trim());
+      console.log(`[cleanup] Removed the test data from the database (${removed.join(', ') || 'done'}).`);
+    } catch (error) {
+      return console.log(`[cleanup] Could not remove the test data: ${(error as Error).message.split('\n')[0]}. Run colorly-api/scripts/purge-e2e-data.sh --apply yourself.`);
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/api/v1/admin/search/reindex`, { method: 'POST', headers: { Authorization: `Bearer ${await mintToken('e2e-cleanup', 'Admin')}` } });
+      console.log(response.ok ? '[cleanup] Rebuilt the search index.' : `[cleanup] The search index was not rebuilt (${response.status}); use Admin > Import > Rebuild search index.`);
+    } catch {
+      console.log('[cleanup] The search index was not rebuilt (the API did not answer); use Admin > Import > Rebuild search index.');
+    }
+  }
+}
