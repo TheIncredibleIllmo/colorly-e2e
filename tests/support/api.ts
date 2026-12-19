@@ -55,3 +55,26 @@ export async function seedPaints(request: APIRequestContext, runId: string): Pro
   const cameraPaint: SeededPaint = { id: camera.id, name: cameraName, brandCode: cameraCode, brand: 'Vallejo', brandId: vallejo.id, category: cameraCategory, hex: CAMERA_HEX };
   return { paints: seeded, cameraPaint };
 }
+
+export type SeededBrand = { id: number; name: string; slug: string };
+
+/**
+ * A brand of its own with one paint in each of `categories`, as an Admin. A brand page lists a category per paint
+ * range, so a test that needs many (the category search) cannot rely on what other runs left in the database.
+ * Pass `noColor` to add a paint with no color (a varnish) in the first category.
+ */
+export async function seedBrand(request: APIRequestContext, runId: string, categories: string[], options: { noColor?: boolean } = {}): Promise<SeededBrand> {
+  const headers = { Authorization: `Bearer ${await mintToken('e2e-seeder', 'Admin')}` };
+  const name = `E2E Brand ${runId}`;
+  const brandResponse = await request.post(`${API_URL}/api/v1/admin/brands`, { headers, data: { name } });
+  if (!brandResponse.ok()) throw new Error(`Seeding the brand failed: ${brandResponse.status()} ${await brandResponse.text()}`);
+  const brand = (await brandResponse.json()) as SeededBrand;
+
+  const paints: { category: string; name: string; brandCode: string; hexCode?: string }[] = categories.map((category, index) => ({ category, name: `${category} Paint ${runId}`, brandCode: `E2EB-${runId}-${index}`, hexCode: '#336699' }));
+  if (options.noColor) paints.push({ category: categories[0], name: `Clear Varnish ${runId}`, brandCode: `E2EB-${runId}-v` });
+  for (const paint of paints) {
+    const response = await request.post(`${API_URL}/api/v1/paints`, { headers, data: { brandId: brand.id, ...paint } });
+    if (!response.ok()) throw new Error(`Seeding "${paint.name}" failed: ${response.status()} ${await response.text()}`);
+  }
+  return brand;
+}
