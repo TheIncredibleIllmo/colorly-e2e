@@ -44,7 +44,14 @@ export default defineConfig({
         timeout: 120_000,
         env: {
           E2E_SIGNING_KEY: signingKey,
-          ENTRA_CLIENT_ID: '', // a real sign-in in .env.local would make the app refuse to start: the test sign-in replaces Entra
+          // Everything the app reads from the environment is set here, so the web app's .env.local (a real sign-in, a profile
+          // link) can never change a test: process variables win over .env.local, and the test sign-in replaces Entra.
+          ENTRA_CLIENT_ID: '',
+          ENTRA_CLIENT_SECRET: '',
+          ENTRA_TENANT_ID: '',
+          ENTRA_API_SCOPE: '',
+          NEXT_PUBLIC_ENTRA_PROFILE_URL: '',
+          NEXT_PUBLIC_APP_URL: baseURL,
           AUTH_SECRET: process.env.AUTH_SECRET ?? 'e2e-only-auth-secret-not-used-anywhere-else',
           AUTH_URL: baseURL,
           NEXT_PUBLIC_API_URL: apiUrl,
