@@ -18,7 +18,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   // The dev server compiles each page on first visit, so many workers at once make sign-out and the camera flaky: two is steady.
   workers: 2,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  // After a run that passed, the cleanup reporter removes the test data from the local database (docs/running-the-tests.md).
+  reporter: [['list'], ['html', { open: 'never' }], ['./tests/support/cleanup-reporter.ts']],
   use: { baseURL, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
