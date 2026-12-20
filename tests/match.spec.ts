@@ -20,6 +20,7 @@ test.describe('Match', () => {
   test('a phone shows its camera and matches the color it sees', async ({ page, cameraPaint }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone');
     await page.goto('/en/match');
+    await page.getByTestId('start-camera').click(); // the camera opens on a tap, so a refreshed page does not prompt by itself
     await expect(page.getByTestId('camera-video')).toBeVisible();
     await expect(page.getByTestId('capture-button')).toBeEnabled(); // the camera is open
 
