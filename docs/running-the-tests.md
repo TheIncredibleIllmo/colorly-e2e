@@ -81,3 +81,19 @@ Do not pass `--reporter=...` on the command line: it replaces the reporters in `
 The tests never depend on the web app's `.env.local` (the only file that is not in git). When Playwright starts the web app (`COLORLY_WEB_DIR`), it sets every variable the app reads, and blanks the Entra ones, so a real sign-in or a profile link in `.env.local` changes nothing. The one thing it cannot override is a dev server you already started: Playwright reuses a server found on the port, and one started with a real Entra sign-in refuses the test sign-in. Stop it, or start it with `E2E_SIGNING_KEY` set (the app then refuses to start if `ENTRA_CLIENT_ID` is also set, so blank it for that command: `ENTRA_CLIENT_ID= E2E_SIGNING_KEY=... npm run dev`).
 
 The search rebuild is limited to one every 5 minutes. Two runs closer than that purge the data both times, but the second leaves the search index stale, and the run's output says so (`429`): rebuild it from Admin > Import > Rebuild search index.
+
+## Real pot photos (`testPhotos/`)
+
+Put photos of real pots in `testPhotos/` to check that Document Intelligence reads the brand code through the noise of a real label (other text, colors, a hand or a screen in the picture). The folder is **ignored by git**: this repo is public, and a photo can show a room, a screen or a person.
+
+The photos are read by the API's smoke test, not by Playwright, against the real Azure resource (it needs `az login` and the endpoint from `DocumentIntelligence:Endpoint`):
+
+```bash
+cd ../colorly-api
+COLORLY_DOCINT_ENDPOINT=<the endpoint> \
+COLORLY_DOCINT_PHOTO=../colorly-e2e/testPhotos/<photo>.jpeg \
+COLORLY_DOCINT_CODE=<the code printed on that pot, for example 70.597> \
+  dotnet test --project tests/Colorly.Api.IntegrationTests --filter-method '*real_reader*'
+```
+
+A failure lists every line the reader found, so you can see what it read instead of the code.
