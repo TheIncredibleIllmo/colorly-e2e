@@ -25,7 +25,7 @@ test.describe('Account', () => {
     await page.getByTestId('photo-file').setInputFiles({ name: 'a.gif', mimeType: 'image/gif', buffer: png() });
     await expect(page.getByTestId('photo-error')).toContainText('JPEG, PNG or WebP');
     await page.getByTestId('photo-file').setInputFiles({ name: 'tiny.png', mimeType: 'image/png', buffer: png() });
-    await expect(page.getByTestId('photo-error')).toContainText('between 1 KB and 5 MB');
+    await expect(page.getByTestId('photo-error')).toContainText('too small or too big'); // the size limits are checked in the browser; the copy is messages/en.json "size"
   });
 
   test('deleting the account needs the word DELETE, then signs the person out', async ({ page, signInAs }) => {
