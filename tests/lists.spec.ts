@@ -30,6 +30,19 @@ test.describe('paint lists', () => {
     await expect(page.getByTestId('paint-row')).toHaveText([new RegExp(paints[0].name), new RegExp(paints[1].name), new RegExp(paints[2].name)]);
   });
 
+  test('Category is a sort for a whole brand, and is not offered once a category is chosen', async ({ page, paints }) => {
+    await page.goto(`/en/explore/paints?brandId=${paints[0].brandId}&sort=category`);
+    await expect(sortMenu(page)).toContainText('Sort: Category');
+    await sortMenu(page).click();
+    await expect(page.getByRole('option', { name: 'Sort: Category' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.goto(listUrl(paints[0]));
+    await sortMenu(page).click();
+    await expect(page.getByRole('option', { name: 'Sort: Name' })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Sort: Category' })).toHaveCount(0);
+  });
+
   test('the box in Favorites and the heart in Existences stay in step with the other list', async ({ page, signInAs, paints }) => {
     await signInAs();
     await page.goto(listUrl(paints[0]));

@@ -68,6 +68,19 @@ test.describe('recipes', () => {
     await expect(byId(page, 'recipes-empty')).toBeVisible();
   });
 
+  test('a recipe has a back button to the list', async ({ page, signInAs, paints }) => {
+    await signInAs();
+    await page.goto('/en/recipes/new');
+    await byId(page, 'recipe-name').fill('Back and forth');
+    await addIngredient(page, paints[0]);
+    await byId(page, 'save-recipe').click();
+    await expect(byId(page, 'recipe-title')).toHaveText('Back and forth');
+
+    await byId(page, 'back-to-recipes').click();
+    await expect(page).toHaveURL(/\/en\/recipes$/);
+    await expect(byId(page, 'recipe-card')).toHaveCount(1);
+  });
+
   test("one person cannot open another's recipe", async ({ page, browser, signInAs, paints }, testInfo) => {
     await signInAs();
     await page.goto('/en/recipes/new');
