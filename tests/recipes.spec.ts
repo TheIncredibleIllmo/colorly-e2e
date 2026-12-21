@@ -81,6 +81,29 @@ test.describe('recipes', () => {
     await expect(byId(page, 'recipe-card')).toHaveCount(1);
   });
 
+  test('the delete icon sits inside the recipe card, on its right', async ({ page, signInAs, paints }) => {
+    await signInAs();
+    await page.goto('/en/recipes/new');
+    await byId(page, 'recipe-name').fill('Inside the card');
+    await addIngredient(page, paints[0]);
+    await byId(page, 'save-recipe').click();
+    await expect(byId(page, 'recipe-title')).toHaveText('Inside the card');
+
+    await page.goto('/en/recipes');
+    const card = page.locator('[data-slot="card"]:visible').filter({ has: byId(page, 'delete-recipe-card') });
+    const recipe = byId(page, 'recipe-card');
+    const remove = byId(page, 'delete-recipe-card');
+    const cardBox = await card.boundingBox();
+    const recipeBox = await recipe.boundingBox();
+    const removeBox = await remove.boundingBox();
+    expect(cardBox && recipeBox && removeBox).toBeTruthy();
+    // Inside the card's edges, to the right of the recipe, and not outside the box.
+    expect(removeBox!.x).toBeGreaterThanOrEqual(recipeBox!.x + recipeBox!.width - 1);
+    expect(removeBox!.x + removeBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 1);
+    expect(removeBox!.y).toBeGreaterThanOrEqual(cardBox!.y - 1);
+    expect(removeBox!.y + removeBox!.height).toBeLessThanOrEqual(cardBox!.y + cardBox!.height + 1);
+  });
+
   test("one person cannot open another's recipe", async ({ page, browser, signInAs, paints }, testInfo) => {
     await signInAs();
     await page.goto('/en/recipes/new');

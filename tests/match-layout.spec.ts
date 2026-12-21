@@ -94,4 +94,26 @@ test.describe('Match layout', () => {
     await page.getByTestId('mode-scan').click();
     await expect(toast).toHaveCount(0);
   });
+
+  test('coming back to Match does not announce the last matches again', async ({ page, cameraPaint }) => {
+    await page.goto('/en/match');
+    await page.getByTestId('start-camera').click();
+    // The first frame of the fake camera can arrive after the shutter is enabled: press again until a capture is sent.
+    await expect(async () => {
+      const sent = page.waitForRequest((r) => r.url().endsWith('/paints/match-color') && r.method() === 'POST', { timeout: 4000 });
+      await page.getByTestId('capture-button').click();
+      await sent;
+    }).toPass({ timeout: 25_000 });
+    const announced = page.locator('[data-sonner-toast]').filter({ hasText: /match(es)? found/ });
+    await expect(announced).toBeVisible({ timeout: 15_000 });
+    await expect(announced).toHaveCount(0, { timeout: 6000 }); // the toast goes away on its own
+
+    // A client-side change of screen, not a page load: the screen the router kept alive comes back.
+    await page.locator('a[href="/en/explore"]:visible').first().click();
+    await page.locator('a[href="/en/match"]:visible').first().click();
+    await expect(page.getByTestId('capture-button')).toBeVisible();
+    await page.waitForTimeout(1500); // an absence check: a screen that wrongly re-announces shows its toast a moment after it appears
+    expect(await announced.count()).toBe(0); // read once: a retrying check would wait out the toast's 3 seconds and pass
+    expect(cameraPaint.name).toContain('Camera Target');
+  });
 });
