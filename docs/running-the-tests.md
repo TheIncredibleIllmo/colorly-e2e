@@ -11,9 +11,10 @@ The tests in `tests/` drive a real browser against the real web app and the real
 | Variable | Default | Meaning |
 |---|---|---|
 | `E2E_SIGNING_KEY` | none, required | Same value as the API's `E2E__SigningKey` and the web app's `E2E_SIGNING_KEY` |
-| `BASE_URL` | `http://localhost:3000` | Where the web app is |
-| `API_URL` | `http://localhost:15180` | Where the API is (used to seed test data) |
-| `COLORLY_WEB_DIR` | not set | The colorly-web folder; set: Playwright starts its dev server |
+| `E2E_TARGET` | `local` | Target environment preset: `local` (`localhost:3000` / `localhost:15180`) or `dev` (`app-colorly-e2e-dev-mxc-001` / `app-colorly-api-dev-mxc-001`) |
+| `BASE_URL` | from `E2E_TARGET` | Overrides the web app address |
+| `API_URL` | from `E2E_TARGET` | Overrides the API address (used to seed test data) |
+| `COLORLY_WEB_DIR` | not set | The colorly-web folder; used only when `E2E_TARGET=local` so Playwright starts its dev server |
 
 `npm run test:ui` opens Playwright's UI. A failed test keeps a screenshot and a trace in `test-results/` (`npx playwright show-trace <file>`). The HTML report is in `playwright-report/`. Every test runs twice: the `desktop` project and the `phone` project (a Pixel 7 screen).
 
