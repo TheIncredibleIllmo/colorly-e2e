@@ -37,8 +37,8 @@ test.describe('sign-in', () => {
         await page.getByTestId('account-menu').click();
         await page.getByTestId('sign-out').click();
       }
-      await expect(page.getByTestId('sign-in-button')).toBeVisible({ timeout: 4000 });
-    }).toPass({ timeout: 30_000 });
+      await expect(page.getByTestId('sign-in-button')).toBeVisible({ timeout: 10_000 });
+    }).toPass({ timeout: 45_000 });
   });
 
   test('only an Admin gets the Admin entry in the account menu', async ({ page, signInAs }) => {

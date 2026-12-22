@@ -224,7 +224,8 @@ test.describe('Admin', () => {
     const rowOf = (paint: { name: string }) => byId(page, 'admin-paint-row').filter({ hasText: paint.name });
 
     // One paint, with the trash button on its row and the confirmation.
-    await search.fill(`Delete ${stamp}`);
+    // Search by the unique stamp (contiguous substring) so both Meilisearch and SQL LIKE fallback find all four.
+    await search.fill(stamp);
     await expect(byId(page, 'admin-paint-row')).toHaveCount(4);
     await rowOf(single).getByTestId('delete-paint').click();
     await byId(page, 'confirm-delete-paints').click();
@@ -242,7 +243,7 @@ test.describe('Admin', () => {
 
     // Gone after a reload too: the paints are hidden, not just removed from the screen.
     await page.reload();
-    await byId(page, 'paints-search').fill(`Delete ${stamp}`);
+    await byId(page, 'paints-search').fill(stamp);
     await expect(byId(page, 'admin-paint-row')).toHaveCount(1);
     await expect(rowOf(kept)).toHaveCount(1);
   });
