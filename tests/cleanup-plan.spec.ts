@@ -1,3 +1,5 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { planCleanup } from './support/cleanup-reporter';
@@ -8,10 +10,23 @@ test.beforeEach(({}, testInfo) => {
 });
 
 const here = path.resolve(__dirname, 'support');
-const withScript = { COLORLY_API_DIR: path.resolve(__dirname, '../../colorly-api') } as NodeJS.ProcessEnv;
 const local = 'http://localhost:15180';
 
 test.describe('when the test data is cleaned from the database', () => {
+  let fakeApiDir: string;
+  let withScript: NodeJS.ProcessEnv;
+
+  test.beforeAll(() => {
+    fakeApiDir = mkdtempSync(path.join(os.tmpdir(), 'colorly-api-'));
+    mkdirSync(path.join(fakeApiDir, 'scripts'), { recursive: true });
+    writeFileSync(path.join(fakeApiDir, 'scripts', 'purge-e2e-data.sh'), '#!/usr/bin/env bash\n');
+    withScript = { COLORLY_API_DIR: fakeApiDir } as NodeJS.ProcessEnv;
+  });
+
+  test.afterAll(() => {
+    rmSync(fakeApiDir, { recursive: true, force: true });
+  });
+
   test('after a run that passed, against the local API', () => {
     const plan = planCleanup('passed', withScript, local, here);
     expect(plan).toMatchObject({ clean: true, mode: 'script' });
