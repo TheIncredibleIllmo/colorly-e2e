@@ -2,7 +2,11 @@ import type { APIRequestContext } from '@playwright/test';
 import { SignJWT } from 'jose';
 import { CAMERA_HEX } from './camera';
 
-export const API_URL = process.env.API_URL ?? 'http://localhost:15180';
+const DEFAULT_API_URLS: Record<string, string> = {
+  local: 'http://localhost:15180',
+  dev: 'https://colorly-api-dev-e435.azurewebsites.net',
+};
+export const API_URL = process.env.API_URL ?? DEFAULT_API_URLS[process.env.E2E_TARGET ?? 'local'] ?? 'http://localhost:15180';
 const SIGNING_KEY = process.env.E2E_SIGNING_KEY ?? '';
 
 /** A token the API's Development build accepts (colorly-api: E2E:SigningKey). The same claims as an Entra token. */

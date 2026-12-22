@@ -6,9 +6,18 @@ import { CAMERA_VIDEO } from './tests/support/camera';
 const signingKey = process.env.E2E_SIGNING_KEY;
 if (!signingKey) throw new Error('Set E2E_SIGNING_KEY (at least 32 characters) to the same value as the API\'s E2E__SigningKey. See docs/running-the-tests.md.');
 
-const baseURL = process.env.BASE_URL ?? 'http://localhost:3000'; // the API's CORS allows http://localhost:3000
-const apiUrl = process.env.API_URL ?? 'http://localhost:15180';
-const webDir = process.env.COLORLY_WEB_DIR; // set: start the web app's dev server from this folder
+const TARGETS = {
+  local: { baseURL: 'http://localhost:3000', apiUrl: 'http://localhost:15180' },
+  dev: { baseURL: 'https://colorly-web-e2e-dev-e435.azurewebsites.net', apiUrl: 'https://colorly-api-dev-e435.azurewebsites.net' },
+} as const;
+
+const targetName = (process.env.E2E_TARGET ?? 'local') as keyof typeof TARGETS;
+const target = TARGETS[targetName];
+if (!target) throw new Error(`Unknown E2E_TARGET "${process.env.E2E_TARGET}". Use one of: ${Object.keys(TARGETS).join(', ')}.`);
+
+const baseURL = process.env.BASE_URL ?? target.baseURL; // the API's CORS allows http://localhost:3000 and the dev e2e origin
+const apiUrl = process.env.API_URL ?? target.apiUrl;
+const webDir = targetName === 'local' ? process.env.COLORLY_WEB_DIR : undefined; // set: start the web app's dev server from this folder
 
 export default defineConfig({
   testDir: './tests',
