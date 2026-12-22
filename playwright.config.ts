@@ -8,7 +8,7 @@ if (!signingKey) throw new Error('Set E2E_SIGNING_KEY (at least 32 characters) t
 
 const TARGETS = {
   local: { baseURL: 'http://localhost:3000', apiUrl: 'http://localhost:15180' },
-  dev: { baseURL: 'https://colorly-web-e2e-dev-e435.azurewebsites.net', apiUrl: 'https://colorly-api-dev-e435.azurewebsites.net' },
+  dev: { baseURL: 'https://app-colorly-e2e-dev-mxc-001.azurewebsites.net', apiUrl: 'https://app-colorly-api-dev-mxc-001.azurewebsites.net' },
 } as const;
 
 const targetName = (process.env.E2E_TARGET ?? 'local') as keyof typeof TARGETS;

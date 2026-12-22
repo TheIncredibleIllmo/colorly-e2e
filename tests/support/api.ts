@@ -4,7 +4,7 @@ import { CAMERA_HEX } from './camera';
 
 const DEFAULT_API_URLS: Record<string, string> = {
   local: 'http://localhost:15180',
-  dev: 'https://colorly-api-dev-e435.azurewebsites.net',
+  dev: 'https://app-colorly-api-dev-mxc-001.azurewebsites.net',
 };
 export const API_URL = process.env.API_URL ?? DEFAULT_API_URLS[process.env.E2E_TARGET ?? 'local'] ?? 'http://localhost:15180';
 const SIGNING_KEY = process.env.E2E_SIGNING_KEY ?? '';
