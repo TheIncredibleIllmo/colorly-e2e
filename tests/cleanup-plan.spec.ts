@@ -14,8 +14,13 @@ const local = 'http://localhost:15180';
 test.describe('when the test data is cleaned from the database', () => {
   test('after a run that passed, against the local API', () => {
     const plan = planCleanup('passed', withScript, local, here);
-    expect(plan).toMatchObject({ clean: true });
+    expect(plan).toMatchObject({ clean: true, mode: 'script' });
     expect((plan as { script: string }).script).toMatch(/purge-e2e-data\.sh$/);
+  });
+
+  test('after a run that passed, against the dev API when E2E_TARGET=dev', () => {
+    const plan = planCleanup('passed', { E2E_TARGET: 'dev' } as NodeJS.ProcessEnv, 'https://app-colorly-api-dev-mxc-001.azurewebsites.net', here);
+    expect(plan).toEqual({ clean: true, mode: 'api', url: 'https://app-colorly-api-dev-mxc-001.azurewebsites.net/api/v1/admin/e2e/purge' });
   });
 
   for (const status of ['failed', 'timedout', 'interrupted'] as const) {
@@ -28,7 +33,7 @@ test.describe('when the test data is cleaned from the database', () => {
     expect(planCleanup('passed', { ...withScript, E2E_KEEP_DATA: '1' }, local, here)).toMatchObject({ clean: false, why: expect.stringContaining('E2E_KEEP_DATA') });
   });
 
-  test('never against an API that is not local', () => {
+  test('never against an API that is not local unless E2E_TARGET=dev', () => {
     expect(planCleanup('passed', withScript, 'https://api.example.com', here)).toMatchObject({ clean: false, why: expect.stringContaining('api.example.com') });
   });
 
