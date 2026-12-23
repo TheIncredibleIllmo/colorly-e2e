@@ -11,10 +11,9 @@ The tests in `tests/` drive a real browser against the real web app and the real
 | Variable | Default | Meaning |
 |---|---|---|
 | `E2E_SIGNING_KEY` | none, required | Same value as the API's `E2E__SigningKey` and the web app's `E2E_SIGNING_KEY` |
-| `E2E_TARGET` | `local` | Target environment preset: `local` (`localhost:3000` / `localhost:15180`) or `dev` (`app-colorly-e2e-dev-mxc-001` / `app-colorly-api-dev-mxc-001`) |
-| `BASE_URL` | from `E2E_TARGET` | Overrides the web app address |
-| `API_URL` | from `E2E_TARGET` | Overrides the API address (used to seed test data) |
-| `COLORLY_WEB_DIR` | not set | The colorly-web folder; used only when `E2E_TARGET=local` so Playwright starts its dev server |
+| `BASE_URL` | `http://localhost:3000` | Overrides the web app address |
+| `API_URL` | `http://localhost:15180` | Overrides the API address (used to seed test data) |
+| `COLORLY_WEB_DIR` | not set | The colorly-web folder; when set, Playwright starts its dev server |
 
 `npm run test:ui` opens Playwright's UI. A failed test keeps a screenshot and a trace in `test-results/` (`npx playwright show-trace <file>`). The HTML report is in `playwright-report/`. Every test runs twice: the `desktop` project and the `phone` project (a Pixel 7 screen).
 
@@ -23,7 +22,7 @@ The tests in `tests/` drive a real browser against the real web app and the real
 - **`colorly-e2e-ci`** (`azure-pipelines/ci.yml`) runs on every pull request into `main`: install, type check, and `playwright test --list`, which compiles every test. It does not run them. The check is required by the `protect-main` ruleset on GitHub.
 - **`colorly-api-cd` and `colorly-web-cd`** run the whole suite **before anything is deployed**, with `azure-pipelines/templates/local-e2e.yml` from this repo: it starts the AppHost and the web app on the build agent, so the tests run against the commit being released (with the other repo at `main`). A failure stops the deploy. A change to the tests takes effect at the next CD run, so a broken test on `main` blocks deployments: run new tests locally first.
 
-The `dev` target (`E2E_TARGET=dev`) still exists for running the suite by hand against the deployed test web app; no pipeline uses it.
+The suite never runs against Azure: neither the API nor the web app starts there with the test key set.
 
 ## Signing in without Microsoft
 
