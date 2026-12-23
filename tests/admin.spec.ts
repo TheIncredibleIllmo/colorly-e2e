@@ -247,4 +247,75 @@ test.describe('Admin', () => {
     await expect(byId(page, 'admin-paint-row')).toHaveCount(1);
     await expect(rowOf(kept)).toHaveCount(1);
   });
+
+  test('paints: pagination moves between pages with Next and Previous', async ({ page, signInAs }) => {
+    await signInAs({ role: 'Admin' });
+    await page.goto('/en/admin');
+
+    const tab = byId(page, 'paints-tab');
+    const rows = byId(page, 'admin-paint-row');
+    await expect(rows.first()).toBeVisible();
+
+    const previous = tab.getByTestId('pagination-previous');
+    const next = tab.getByTestId('pagination-next');
+    const pageText = tab.getByTestId('pagination-status');
+
+    await expect(pageText).toHaveText(/^Page 1 of \d+$/);
+    await expect(previous).toBeDisabled();
+    // A local database has no catalog, so there may be only one page; dev has the real catalog.
+    if (/of 1$/.test(await pageText.innerText())) {
+      await expect(next).toBeDisabled();
+      return;
+    }
+    await expect(next).toBeEnabled();
+
+    const firstPageRow = await rows.first().innerText();
+    await next.click();
+    await expect(pageText).toHaveText(/^Page 2 of \d+$/);
+    await expect(previous).toBeEnabled();
+    await expect(rows.first()).not.toHaveText(firstPageRow);
+
+    const secondPageRow = await rows.first().innerText();
+    await previous.click();
+    await expect(pageText).toHaveText(/^Page 1 of \d+$/);
+    await expect(previous).toBeDisabled();
+    await expect(rows.first()).not.toHaveText(secondPageRow);
+  });
+
+  test('users: pagination shows the first page with Previous disabled', async ({ page, signInAs }) => {
+    await signInAs({ role: 'Admin' });
+    await page.goto('/en/admin');
+    await byId(page, 'tab-users').click();
+
+    const tab = byId(page, 'users-tab');
+    const rows = byId(page, 'user-row');
+    await expect(rows.first()).toBeVisible();
+
+    const previous = tab.getByTestId('pagination-previous');
+    const next = tab.getByTestId('pagination-next');
+    const pageText = tab.getByTestId('pagination-status');
+
+    await expect(pageText).toHaveText(/^Page 1 of \d+$/);
+    await expect(previous).toBeDisabled();
+
+    // Creating more than a full page of users per test is too heavy; exercise Next/Previous when multiple pages already exist.
+    const totalPages = Number((await pageText.innerText()).match(/^Page 1 of (\d+)$/)?.[1] ?? 1);
+    if (totalPages === 1) {
+      await expect(next).toBeDisabled();
+      return;
+    }
+
+    await expect(next).toBeEnabled();
+    const firstPageRow = await rows.first().innerText();
+    await next.click();
+    await expect(pageText).toHaveText(/^Page 2 of \d+$/);
+    await expect(previous).toBeEnabled();
+    await expect(rows.first()).not.toHaveText(firstPageRow);
+
+    const secondPageRow = await rows.first().innerText();
+    await previous.click();
+    await expect(pageText).toHaveText(/^Page 1 of \d+$/);
+    await expect(previous).toBeDisabled();
+    await expect(rows.first()).not.toHaveText(secondPageRow);
+  });
 });
