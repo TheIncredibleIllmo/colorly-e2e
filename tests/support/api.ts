@@ -103,8 +103,8 @@ export async function createPaint(
 }
 
 /** Soft-deletes paints as an Admin, the way the Admin screen does. */
-export async function deletePaintsAsAdmin(request: APIRequestContext, ids: number[]): Promise<void> {
-  const headers = { Authorization: `Bearer ${await mintToken('e2e-seeder', 'Admin')}` };
+export async function deletePaintsAsAdmin(request: APIRequestContext, ids: number[], adminId = 'e2e-seeder'): Promise<void> {
+  const headers = { Authorization: `Bearer ${await mintToken(adminId, 'Admin')}` };
   const response = await request.post(`${API_URL}/api/v1/admin/paints/delete`, { headers, data: { ids } });
   if (!response.ok()) throw new Error(`Deleting paints failed: ${response.status()} ${await response.text()}`);
 }
@@ -141,5 +141,38 @@ export async function createRecipe(
     data: { name: recipe.name, description: recipe.description ?? null, ingredients: recipe.ingredients },
   });
   if (!response.ok()) throw new Error(`Creating recipe "${recipe.name}" failed: ${response.status()} ${await response.text()}`);
+  return { id: ((await response.json()) as { id: number }).id };
+}
+
+export type ProjectStepSeed = {
+  stage: string;
+  paintId?: number | null;
+  recipeId?: number | null;
+  note?: string | null;
+  isDone?: boolean;
+};
+
+/** Creates a project for a user through the API and returns its id. */
+export async function createProject(
+  request: APIRequestContext,
+  userId: string,
+  project: { name: string; notes?: string | null; steps: ProjectStepSeed[] },
+): Promise<{ id: number }> {
+  const headers = { Authorization: `Bearer ${await mintToken(userId)}` };
+  const response = await request.post(`${API_URL}/api/v1/projects`, {
+    headers,
+    data: {
+      name: project.name,
+      notes: project.notes ?? null,
+      steps: project.steps.map((step) => ({
+        stage: step.stage,
+        paintId: step.paintId ?? null,
+        recipeId: step.recipeId ?? null,
+        note: step.note ?? null,
+        isDone: step.isDone ?? false,
+      })),
+    },
+  });
+  if (!response.ok()) throw new Error(`Creating project "${project.name}" failed: ${response.status()} ${await response.text()}`);
   return { id: ((await response.json()) as { id: number }).id };
 }
