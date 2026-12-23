@@ -8,6 +8,19 @@ const byId = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:vis
 const png = () => Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 test.describe('Account', () => {
+  // Warm up the web app once before the Account tests so signOut's redirect does not hit a cold server.
+  test.beforeAll(async ({ browser }, testInfo) => {
+    test.setTimeout(60_000);
+    const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
+    try {
+      const page = await context.newPage();
+      await page.goto('/en/explore');
+      await page.goto('/en/account');
+    } finally {
+      await context.close();
+    }
+  });
+
   test('a visitor is sent to sign in; the menu leads to Account', async ({ page, signInAs }) => {
     await page.goto('/en/account');
     await expect(page).toHaveURL(/\/en\/login/);
@@ -29,6 +42,7 @@ test.describe('Account', () => {
   });
 
   test('deleting the account needs the word DELETE, then signs the person out', async ({ page, signInAs }) => {
+    test.slow();
     await signInAs();
     await page.goto('/en/account');
     await page.waitForLoadState('networkidle');
@@ -38,9 +52,13 @@ test.describe('Account', () => {
     await page.getByTestId('delete-confirmation').fill('delete');
     await expect(confirm).toBeDisabled();
     await page.getByTestId('delete-confirmation').fill('DELETE');
+    const deleted = page.waitForResponse((response) => response.url().endsWith('/users/me') && response.request().method() === 'DELETE', { timeout: 30_000 });
+    const signedOut = page.waitForResponse((response) => response.url().includes('/api/auth/signout') && response.request().method() === 'POST', { timeout: 30_000 });
     await confirm.click();
-    await expect(page).toHaveURL(/\/en\/explore/, { timeout: 15_000 });
-    await expect(page.getByTestId('sign-in-button')).toBeVisible();
+    expect((await deleted).status()).toBe(204);
+    await signedOut;
+    await expect(page).toHaveURL(/\/en\/explore/, { timeout: 30_000 });
+    await expect(page.getByTestId('sign-in-button')).toBeVisible({ timeout: 30_000 });
   });
 
   test('the language chosen is saved to the account', async ({ page, signInAs }) => {
