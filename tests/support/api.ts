@@ -79,20 +79,96 @@ export async function seedBrand(request: APIRequestContext, runId: string, categ
   return brand;
 }
 
-/** One paint of a brand-new category, as an Admin, for a test that deletes it: the shared seeded paints must stay. */
-export async function createPaint(request: APIRequestContext, name: string, brandCode: string): Promise<{ id: number; name: string }> {
+/** One paint of a brand-new category, as an Admin, for a test that deletes it or needs a specific color: the shared seeded paints must stay. */
+export async function createPaint(
+  request: APIRequestContext,
+  name: string,
+  brandCode: string,
+  options: { hexCode?: string; category?: string } = {},
+): Promise<{ id: number; name: string }> {
   const headers = { Authorization: `Bearer ${await mintToken('e2e-seeder', 'Admin')}` };
   const brands = (await (await request.get(`${API_URL}/api/v1/brands`)).json()) as { id: number; name: string }[];
   const vallejo = brands.find((brand) => brand.name === 'Vallejo');
   if (!vallejo) throw new Error('The API has no Vallejo brand: is it migrated?');
-  const response = await request.post(`${API_URL}/api/v1/paints`, { headers, data: { brandId: vallejo.id, name, hexCode: '#7A4B6E', brandCode, category: 'E2E Deleted' } });
+  const response = await request.post(`${API_URL}/api/v1/paints`, {
+    headers,
+    data: { brandId: vallejo.id, name, hexCode: options.hexCode ?? '#7A4B6E', brandCode, category: options.category ?? 'E2E Deleted' },
+  });
   if (!response.ok()) throw new Error(`Creating "${name}" failed: ${response.status()} ${await response.text()}`);
   return { id: ((await response.json()) as { id: number }).id, name };
 }
 
 /** Soft-deletes paints as an Admin, the way the Admin screen does. */
-export async function deletePaintsAsAdmin(request: APIRequestContext, ids: number[]): Promise<void> {
-  const headers = { Authorization: `Bearer ${await mintToken('e2e-seeder', 'Admin')}` };
+export async function deletePaintsAsAdmin(request: APIRequestContext, ids: number[], adminId = 'e2e-seeder'): Promise<void> {
+  const headers = { Authorization: `Bearer ${await mintToken(adminId, 'Admin')}` };
   const response = await request.post(`${API_URL}/api/v1/admin/paints/delete`, { headers, data: { ids } });
   if (!response.ok()) throw new Error(`Deleting paints failed: ${response.status()} ${await response.text()}`);
+}
+
+/** Puts a paint in a user's Existences through the API, optionally setting how many pots they own. */
+export async function addToExistences(request: APIRequestContext, userId: string, paintId: number, quantity?: number): Promise<void> {
+  const headers = { Authorization: `Bearer ${await mintToken(userId)}` };
+  const response = await request.put(`${API_URL}/api/v1/users/me/inventory/${paintId}`, {
+    headers,
+    params: quantity !== undefined ? { quantity } : undefined,
+  });
+  if (!response.ok()) throw new Error(`Adding paint ${paintId} to Existences failed: ${response.status()} ${await response.text()}`);
+}
+
+/** Puts a paint on a user's shopping list through the API, optionally setting how many pots to buy. */
+export async function addToShoppingList(request: APIRequestContext, userId: string, paintId: number, quantity?: number): Promise<void> {
+  const headers = { Authorization: `Bearer ${await mintToken(userId)}` };
+  const response = await request.put(`${API_URL}/api/v1/users/me/shopping-list/${paintId}`, {
+    headers,
+    params: quantity !== undefined ? { quantity } : undefined,
+  });
+  if (!response.ok()) throw new Error(`Adding paint ${paintId} to shopping list failed: ${response.status()} ${await response.text()}`);
+}
+
+/** Creates a recipe for a user through the API and returns its id. */
+export async function createRecipe(
+  request: APIRequestContext,
+  userId: string,
+  recipe: { name: string; description?: string | null; ingredients: { paintId: number; ratio: number; order: number }[] },
+): Promise<{ id: number }> {
+  const headers = { Authorization: `Bearer ${await mintToken(userId)}` };
+  const response = await request.post(`${API_URL}/api/v1/recipes`, {
+    headers,
+    data: { name: recipe.name, description: recipe.description ?? null, ingredients: recipe.ingredients },
+  });
+  if (!response.ok()) throw new Error(`Creating recipe "${recipe.name}" failed: ${response.status()} ${await response.text()}`);
+  return { id: ((await response.json()) as { id: number }).id };
+}
+
+export type ProjectStepSeed = {
+  stage: string;
+  paintId?: number | null;
+  recipeId?: number | null;
+  note?: string | null;
+  isDone?: boolean;
+};
+
+/** Creates a project for a user through the API and returns its id. */
+export async function createProject(
+  request: APIRequestContext,
+  userId: string,
+  project: { name: string; notes?: string | null; steps: ProjectStepSeed[] },
+): Promise<{ id: number }> {
+  const headers = { Authorization: `Bearer ${await mintToken(userId)}` };
+  const response = await request.post(`${API_URL}/api/v1/projects`, {
+    headers,
+    data: {
+      name: project.name,
+      notes: project.notes ?? null,
+      steps: project.steps.map((step) => ({
+        stage: step.stage,
+        paintId: step.paintId ?? null,
+        recipeId: step.recipeId ?? null,
+        note: step.note ?? null,
+        isDone: step.isDone ?? false,
+      })),
+    },
+  });
+  if (!response.ok()) throw new Error(`Creating project "${project.name}" failed: ${response.status()} ${await response.text()}`);
+  return { id: ((await response.json()) as { id: number }).id };
 }
