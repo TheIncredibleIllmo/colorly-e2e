@@ -17,7 +17,7 @@ test.describe('paint lists', () => {
   test('each list names its default order, and Code sorts by brand code', async ({ page, signInAs, paints }) => {
     await signInAs();
     await page.goto(listUrl(paints[0]));
-    await expect(sortMenu(page)).toContainText('Sort: Catalog order');
+    await expect(sortMenu(page)).toContainText('Sort: Name');
     await page.goto('/en/favorites');
     await expect(sortMenu(page)).toContainText('Sort: Recently saved');
     await page.goto('/en/existences');
@@ -30,12 +30,13 @@ test.describe('paint lists', () => {
     await expect(page.getByTestId('paint-row')).toHaveText([new RegExp(paints[0].name), new RegExp(paints[1].name), new RegExp(paints[2].name)]);
   });
 
-  test('a brand list filters by category, and Category is not one of the sorts', async ({ page, signInAs, paints }) => {
+  test('a brand list filters by category, and neither Category nor Catalog order is a sort', async ({ page, signInAs, paints }) => {
     await signInAs();
     await page.goto(`/en/explore/paints?brandId=${paints[0].brandId}`);
     await sortMenu(page).click();
     await expect(page.getByRole('option', { name: 'Sort: Category' })).toHaveCount(0);
-    await page.getByRole('option', { name: 'Sort: Catalog order' }).click(); // the chosen one: closes the menu, changes nothing
+    await expect(page.getByRole('option', { name: 'Sort: Catalog order' })).toHaveCount(0);
+    await page.getByRole('option', { name: 'Sort: Name' }).click(); // closes the menu
     await expect(page.getByRole('listbox')).toHaveCount(0);
 
     await page.getByRole('combobox', { name: 'All categories' }).click();
