@@ -222,15 +222,17 @@ test.describe('Admin', () => {
     await page.goto('/en/admin');
     const search = byId(page, 'paints-search');
     const rowOf = (paint: { name: string }) => byId(page, 'admin-paint-row').filter({ hasText: paint.name });
+    // The search tolerates typos, so it can also show a paint an earlier run left: count only this test's rows.
+    const rows = byId(page, 'admin-paint-row').filter({ hasText: stamp });
 
     // One paint, with the trash button on its row and the confirmation.
     // Search by the unique stamp (contiguous substring) so both Meilisearch and SQL LIKE fallback find all four.
     await search.fill(stamp);
-    await expect(byId(page, 'admin-paint-row')).toHaveCount(4);
+    await expect(rows).toHaveCount(4);
     await rowOf(single).getByTestId('delete-paint').click();
     await byId(page, 'confirm-delete-paints').click();
     await expect(rowOf(single)).toHaveCount(0);
-    await expect(byId(page, 'admin-paint-row')).toHaveCount(3);
+    await expect(rows).toHaveCount(3);
 
     // Two ticked paints at once; the third stays.
     await rowOf(firstOfTwo).getByTestId('select-paint').click();
@@ -238,13 +240,13 @@ test.describe('Admin', () => {
     await expect(byId(page, 'delete-selected')).toContainText('(2)');
     await byId(page, 'delete-selected').click();
     await byId(page, 'confirm-delete-paints').click();
-    await expect(byId(page, 'admin-paint-row')).toHaveCount(1);
+    await expect(rows).toHaveCount(1);
     await expect(rowOf(kept)).toHaveCount(1);
 
     // Gone after a reload too: the paints are hidden, not just removed from the screen.
     await page.reload();
     await byId(page, 'paints-search').fill(stamp);
-    await expect(byId(page, 'admin-paint-row')).toHaveCount(1);
+    await expect(rows).toHaveCount(1);
     await expect(rowOf(kept)).toHaveCount(1);
   });
 
