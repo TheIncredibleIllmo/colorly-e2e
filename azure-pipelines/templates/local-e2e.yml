@@ -1,0 +1,101 @@
+# Steps that start the whole app on the build agent and run the browser tests against it, BEFORE anything is deployed.
+# Used by colorly-api-cd and colorly-web-cd (the job must have checked out colorly-api, colorly-web and colorly-e2e).
+# Nothing here touches Azure: SQL Server, Service Bus, storage and Meilisearch are containers started by the Aspire
+# AppHost, and the sign-in key is made up for this run.
+parameters:
+  - name: apiDir
+    type: string
+    default: $(Pipeline.Workspace)/s/colorly-api
+  - name: webDir
+    type: string
+    default: $(Pipeline.Workspace)/s/colorly-web
+  - name: e2eDir
+    type: string
+    default: $(Pipeline.Workspace)/s/colorly-e2e
+
+steps:
+  # In the background, so the downloads overlap the installs and builds below.
+  # The hosted agent has too little free disk for the images, the SDK and a browser together, so preinstalled tools this
+  # job never uses are removed too (about a minute, as colorly-api-ci does).
+  - script: |
+      nohup sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/share/boost /usr/share/swift \
+        /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /usr/local/share/powershell /usr/local/share/chromium > /dev/null 2>&1 &
+      for image in mcr.microsoft.com/mssql/server:2022-latest mcr.microsoft.com/azure-messaging/servicebus-emulator:2.0.0 \
+                   mcr.microsoft.com/azure-storage/azurite:3.35.0 flyway/flyway:13.15.0 getmeili/meilisearch:v1.11; do
+        nohup docker pull --quiet "$image" > /dev/null 2>&1 &
+      done
+      key=$(openssl rand -hex 32)
+      echo "##vso[task.setvariable variable=E2E_SIGNING_KEY;issecret=true]$key"
+    displayName: E2E - start image pulls and make a sign-in key
+
+  - task: UseNode@1
+    displayName: E2E - install Node.js
+    inputs:
+      version: 24.x
+
+  - script: npm install --global azure-functions-core-tools@4 --unsafe-perm true
+    displayName: E2E - install Azure Functions Core Tools
+
+  - script: |
+      set -euo pipefail
+      nohup dotnet run --project Colorly.AppHost --launch-profile http > "$(Agent.TempDirectory)/apphost.log" 2>&1 &
+    displayName: E2E - start the API, Functions and their services
+    workingDirectory: ${{ parameters.apiDir }}
+    env:
+      E2E__SigningKey: $(E2E_SIGNING_KEY)
+
+  # The same standalone server App Service runs, built to call the local API.
+  - script: |
+      set -euo pipefail
+      npm ci
+      npm run build
+      mkdir -p .next/standalone/.next
+      cp -R .next/static .next/standalone/.next/static
+      if [ -d public ]; then cp -R public .next/standalone/public; fi
+      cd .next/standalone
+      PORT=3000 HOSTNAME=localhost nohup node server.js > "$(Agent.TempDirectory)/web.log" 2>&1 &
+    displayName: E2E - build and start the web app
+    workingDirectory: ${{ parameters.webDir }}
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:15180
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      AUTH_URL: http://localhost:3000
+      AUTH_TRUST_HOST: 'true'
+      AUTH_SECRET: e2e-only-auth-secret-not-used-anywhere-else
+      E2E_SIGNING_KEY: $(E2E_SIGNING_KEY)
+
+  - script: |
+      set -euo pipefail
+      npm ci
+      npx playwright install --with-deps chromium
+    displayName: E2E - install Playwright and Chromium
+    workingDirectory: ${{ parameters.e2eDir }}
+
+  - script: |
+      for url in http://localhost:15180/health/ready http://localhost:3000/en/explore; do
+        ok=0
+        for i in $(seq 1 120); do
+          if [ "$(curl -sS -o /dev/null -w '%{http_code}' "$url" 2>/dev/null)" = "200" ]; then ok=1; echo "Ready: $url"; break; fi
+          sleep 5
+        done
+        if [ "$ok" != "1" ]; then echo "Not ready after 10 minutes: $url" >&2; tail -n 80 "$(Agent.TempDirectory)/apphost.log" "$(Agent.TempDirectory)/web.log" >&2; exit 1; fi
+      done
+    displayName: E2E - wait for the app
+
+  - script: npm test
+    displayName: E2E - run the Playwright suite
+    workingDirectory: ${{ parameters.e2eDir }}
+    timeoutInMinutes: 20
+    env:
+      CI: 'true' # one retry per test, and a stray test.only fails the run
+      E2E_SIGNING_KEY: $(E2E_SIGNING_KEY)
+      E2E_KEEP_DATA: '1' # the database is thrown away with the agent
+
+  - publish: ${{ parameters.e2eDir }}/playwright-report
+    artifact: playwright-report-$(System.JobAttempt)
+    displayName: E2E - publish the Playwright report
+    condition: succeededOrFailed()
+
+  - script: tail -n 200 "$(Agent.TempDirectory)/apphost.log" "$(Agent.TempDirectory)/web.log"
+    displayName: E2E - app logs
+    condition: failed()
