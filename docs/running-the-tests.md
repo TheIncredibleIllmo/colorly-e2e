@@ -18,13 +18,12 @@ The tests in `tests/` drive a real browser against the real web app and the real
 
 `npm run test:ui` opens Playwright's UI. A failed test keeps a screenshot and a trace in `test-results/` (`npx playwright show-trace <file>`). The HTML report is in `playwright-report/`. Every test runs twice: the `desktop` project and the `phone` project (a Pixel 7 screen).
 
-## Other environments
+## The pipelines
 
-Only local is set up. The test sign-in works only where the API runs in Development with the key set, so dev and production will need either a dedicated test account or a test-only sign-in decided with the owner of those environments, and a pipeline of their own. Until then `BASE_URL` and `API_URL` are the only knobs.
+- **`colorly-e2e-ci`** (`azure-pipelines/ci.yml`) runs on every pull request into `main`: install, type check, and `playwright test --list`, which compiles every test. It does not run them. The check is required by the `protect-main` ruleset on GitHub.
+- **`colorly-api-cd` and `colorly-web-cd`** run the whole suite **before anything is deployed**, with `azure-pipelines/templates/local-e2e.yml` from this repo: it starts the AppHost and the web app on the build agent, so the tests run against the commit being released (with the other repo at `main`). A failure stops the deploy. A change to the tests takes effect at the next CD run, so a broken test on `main` blocks deployments: run new tests locally first.
 
-## The pipeline
-
-`colorly-e2e-ci` (Azure Pipelines, `azure-pipelines/ci.yml`) runs on every pull request into `main`: install, type check, and `playwright test --list`, which compiles every test. It does not run the tests (they need the API with Docker and the web app); running them in CI is the next step. The check is required by the `protect-main` ruleset on GitHub.
+The `dev` target (`E2E_TARGET=dev`) still exists for running the suite by hand against the deployed test web app; no pipeline uses it.
 
 ## Signing in without Microsoft
 
@@ -73,7 +72,7 @@ When a run **passes**, `tests/support/cleanup-reporter.ts` (a Playwright reporte
 - when `E2E_KEEP_DATA=1`;
 - when `API_URL` is not `localhost` or `127.0.0.1`: the script only works on the AppHost's local SQL Server container, and nothing is ever purged elsewhere.
 
-The script is found at `../colorly-api`; set `COLORLY_API_DIR` if the folder is elsewhere. A cleanup that fails is reported in the run's output and never fails the run. The azure pipeline does not run the tests (no database there), so it has nothing to clean. The decision logic is tested in `tests/cleanup-plan.spec.ts`.
+The script is found at `../colorly-api`; set `COLORLY_API_DIR` if the folder is elsewhere. A cleanup that fails is reported in the run's output and never fails the run. In the CD pipelines the database is thrown away with the agent, so they set `E2E_KEEP_DATA=1`. The decision logic is tested in `tests/cleanup-plan.spec.ts`.
 
 Do not pass `--reporter=...` on the command line: it replaces the reporters in `playwright.config.ts`, the cleanup one included. One test user, `e2e-cleanup`, is left on purpose: the reindex call is made as that Admin, and the same id is reused every run, so it does not grow.
 
