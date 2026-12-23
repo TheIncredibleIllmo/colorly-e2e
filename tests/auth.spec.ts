@@ -19,6 +19,7 @@ test.describe('sign-in', () => {
   });
 
   test('a signed-in person sees their account menu and can sign out', async ({ page, signInAs }) => {
+    test.slow(); // the sign-out retry below may take 45 s on a cold dev server: more than the 30 s a test gets
     await signInAs();
     await page.goto('/en/explore');
     await expect(page.getByTestId('account-menu')).toBeVisible();
