@@ -99,6 +99,24 @@ test.describe('photos in a painting project', () => {
     await expect(byId(page, 'project-photo-thumb')).toBeFocused();
   });
 
+  test("on a phone the photo's close button stays below the status bar", async ({ page, request, signInAs, paints }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone');
+    const person = await signInAs();
+    const project = await createProject(request, person.userId, { name: 'Squire', steps: [{ stage: 'Basecoat', paintIds: [paints[0].id] }] });
+    // An iPhone home-screen app runs under its status bar and home indicator: give Chromium the same insets.
+    const session = await page.context().newCDPSession(page);
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: 34 } });
+    await page.goto(`/en/projects/${project.id}`);
+    await addPhoto(page);
+    await byId(page, 'project-photo-thumb').click();
+
+    const close = page.getByTestId('close-photo-dialog');
+    await expect(close).toBeVisible();
+    expect((await close.boundingBox())!.y).toBeGreaterThanOrEqual(62);
+    await close.click();
+    await expect(page.getByTestId('project-photo-dialog')).toHaveCount(0);
+  });
+
   test('the arrow keys read the photo and Enter keeps the color', async ({ page, request, signInAs, paints }) => {
     const person = await signInAs();
     const project = await createProject(request, person.userId, { name: 'Dragon', steps: [{ stage: 'Basecoat', paintIds: [paints[0].id] }] });

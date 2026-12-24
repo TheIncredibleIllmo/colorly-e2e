@@ -22,6 +22,7 @@ test.describe('Match', () => {
     test.skip(testInfo.project.name !== 'phone');
     await signInAs();
     await page.goto('/en/match');
+    await page.getByTestId('mode-measure').click();
     await page.getByTestId('start-camera').click(); // the camera opens on a tap, so a refreshed page does not prompt by itself
     await expect(page.getByTestId('camera-video')).toBeVisible();
     await expect(page.getByTestId('capture-button')).toBeEnabled(); // the camera is open
@@ -42,6 +43,17 @@ test.describe('Match', () => {
     expect(cameraPaint.name).toContain('Camera Target');
     const confidence = Number((await best.getByTestId('match-confidence').innerText()).replace(/\D/g, ''));
     expect(confidence).toBeGreaterThanOrEqual(90);
+  });
+
+  test('a phone opens Match on Scan pot, before Read brand code and Measure color', async ({ page, signInAs }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone');
+    await signInAs();
+    await page.goto('/en/match');
+    await expect(page.getByTestId('mode-scan')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('scan-barcode-section')).toBeVisible();
+    await expect(page.getByTestId('start-camera')).toHaveCount(0);
+    const order = await page.locator('[data-testid^="mode-"]:not([data-testid="mode-hint"])').evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute('data-testid')));
+    expect(order).toEqual(['mode-scan', 'mode-read', 'mode-measure']);
   });
 
   test('a phone can scan a pot by typing its code, and add it to Existences', async ({ page, signInAs, paints }, testInfo) => {

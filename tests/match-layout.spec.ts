@@ -30,6 +30,7 @@ test.describe('Match layout', () => {
 
   test('the capture buttons are centered and the same size on Measure color and Read brand code', async ({ page }) => {
     await page.goto('/en/match');
+    await page.getByTestId('mode-measure').click();
     await page.getByTestId('start-camera').click();
     const measure = await page.getByTestId('capture-button').boundingBox();
     await page.getByTestId('mode-read').click();
@@ -98,6 +99,7 @@ test.describe('Match layout', () => {
 
   test('coming back to Match does not announce the last matches again', async ({ page, cameraPaint }) => {
     await page.goto('/en/match');
+    await page.getByTestId('mode-measure').click();
     await page.getByTestId('start-camera').click();
     // The first frame of the fake camera can arrive after the shutter is enabled: press again until a capture is sent.
     await expect(async () => {
