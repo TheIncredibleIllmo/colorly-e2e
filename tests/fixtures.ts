@@ -21,9 +21,9 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   paints: [async ({ seed }, use) => use(seed.paints), { scope: 'worker' }],
   cameraPaint: [async ({ seed }, use) => use(seed.cameraPaint), { scope: 'worker' }],
   // A brand-new person for each test, so tests never see each other's favorites or Existences.
-  signInAs: async ({ context }, use) => {
+  signInAs: async ({ context }, use, testInfo) => {
     await use(async (person = {}) => {
-      const full: Person = { userId: person.userId ?? `e2e-${Date.now().toString(36)}-${counter++}`, role: person.role, showTour: person.showTour };
+      const full: Person = { userId: person.userId ?? `e2e-${Date.now().toString(36)}-${testInfo.workerIndex}-${counter++}`, role: person.role, showTour: person.showTour };
       await signIn(context, full);
       return full;
     });

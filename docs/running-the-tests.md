@@ -45,7 +45,7 @@ The `phone` project starts Chromium with `--use-fake-device-for-media-stream`, `
 
 To use another color run `node tests/support/make-camera-video.mjs R G B` and change `CAMERA_RGB` and `CAMERA_HEX` to match.
 
-This proves that the page asks for the camera, shows the stream, reads the guide box and sends the right color. It does not prove that real phone cameras behave (auto white balance, glare, a rear camera choice): test those by hand on a device. A desktop run checks that Match shows the hand-off and never asks for the camera.
+This proves that the page asks for the camera, shows the stream, reads the guide box and sends the right color. It does not prove that real phone cameras behave (auto white balance, glare, a rear camera choice): test those by hand on a device. Match requires sign-in (its tests call `signInAs()` first; signed-out visitors are redirected to `/en/login` with `callbackUrl`). A desktop run checks that Match shows the hand-off and never asks for the camera.
 
 ## Rules
 

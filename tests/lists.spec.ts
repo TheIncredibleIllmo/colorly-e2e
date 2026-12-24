@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { listUrl, type SeededPaint, seedBrand } from './support/api';
+import { API_URL, createPaint, listUrl, makeEan13, mintToken, type SeededPaint, seedBrand } from './support/api';
 
 const row = (page: Page, paint: SeededPaint) => page.getByTestId('paint-row').filter({ hasText: paint.name });
 const sortMenu = (page: Page) => page.getByRole('combobox', { name: 'Sort' });
@@ -112,5 +112,33 @@ test.describe('paint lists', () => {
     await expect(page.getByTestId('paint-row')).toHaveCount(1);
     await expect(page.getByTestId('paint-row')).toContainText('Clear Varnish');
     await expect(page).toHaveURL(/colorFamily=None/);
+  });
+
+  test('a paint with an otherBarcodes entry is found by lookup with either barcode, and its dialog shows the other one', async ({ page, request, paints }, testInfo) => {
+    const stamp = `${Date.now().toString(36)}${testInfo.workerIndex}`;
+    const category = `E2E Barcodes ${stamp}`;
+    const primaryBarcode = makeEan13(testInfo.workerIndex);
+    const otherBarcode = makeEan13(testInfo.workerIndex);
+    const created = await createPaint(request, `Barcode Paint ${stamp}`, `E2EBC-${stamp}`, {
+      category,
+      packages: [{ volumeMl: 17, barcode: primaryBarcode }],
+      otherBarcodes: [otherBarcode],
+    });
+
+    const headers = { Authorization: `Bearer ${await mintToken(`e2e-lookup-${stamp}`)}` };
+    for (const barcode of [primaryBarcode, otherBarcode]) {
+      const response = await request.get(`${API_URL}/api/v1/paints/lookup`, { headers, params: { barcode } });
+      expect(response.ok()).toBe(true);
+      const found = (await response.json()) as { id: number; name: string }[];
+      expect(found).toHaveLength(1);
+      expect(found[0].id).toBe(created.id);
+      expect(found[0].name).toBe(created.name);
+    }
+
+    await page.goto(`/en/explore/paints?brandId=${paints[0].brandId}&category=${encodeURIComponent(category)}`);
+    await page.getByTestId('paint-row').filter({ hasText: created.name }).getByRole('button').first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(primaryBarcode);
+    await expect(dialog.getByTestId('other-barcodes')).toContainText(otherBarcode);
   });
 });

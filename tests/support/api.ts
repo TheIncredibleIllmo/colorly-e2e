@@ -79,12 +79,30 @@ export async function seedBrand(request: APIRequestContext, runId: string, categ
   return brand;
 }
 
+export type PaintPackageSeed = {
+  volumeMl?: number | null;
+  packageCode?: string | null;
+  barcode?: string | null;
+};
+
+let eanCounter = 0;
+
+/** Builds a valid, unique EAN-13 barcode (prefix 2 + 11 digits + check digit) for this test run. */
+export function makeEan13(workerIndex = 0): string {
+  const seq = eanCounter++ % 100;
+  const stamp = String(Date.now()).slice(-8);
+  const body = `2${workerIndex % 10}${stamp}${String(seq).padStart(2, '0')}`;
+  const sum = body.split('').reduce((acc, digit, index) => acc + Number(digit) * (index % 2 ? 3 : 1), 0);
+  const checkDigit = (10 - (sum % 10)) % 10;
+  return `${body}${checkDigit}`;
+}
+
 /** One paint of a brand-new category, as an Admin, for a test that deletes it or needs a specific color: the shared seeded paints must stay. */
 export async function createPaint(
   request: APIRequestContext,
   name: string,
   brandCode: string,
-  options: { hexCode?: string; category?: string } = {},
+  options: { hexCode?: string; category?: string; packages?: PaintPackageSeed[]; otherBarcodes?: string[] } = {},
 ): Promise<{ id: number; name: string }> {
   const headers = { Authorization: `Bearer ${await mintToken('e2e-seeder', 'Admin')}` };
   const brands = (await (await request.get(`${API_URL}/api/v1/brands`)).json()) as { id: number; name: string }[];
@@ -92,7 +110,15 @@ export async function createPaint(
   if (!vallejo) throw new Error('The API has no Vallejo brand: is it migrated?');
   const response = await request.post(`${API_URL}/api/v1/paints`, {
     headers,
-    data: { brandId: vallejo.id, name, hexCode: options.hexCode ?? '#7A4B6E', brandCode, category: options.category ?? 'E2E Deleted' },
+    data: {
+      brandId: vallejo.id,
+      name,
+      hexCode: options.hexCode ?? '#7A4B6E',
+      brandCode,
+      category: options.category ?? 'E2E Deleted',
+      ...(options.packages ? { packages: options.packages } : {}),
+      ...(options.otherBarcodes ? { otherBarcodes: options.otherBarcodes } : {}),
+    },
   });
   if (!response.ok()) throw new Error(`Creating "${name}" failed: ${response.status()} ${await response.text()}`);
   return { id: ((await response.json()) as { id: number }).id, name };
@@ -142,7 +168,7 @@ export async function createRecipe(
 
 export type ProjectStepSeed = {
   stage: string;
-  paintId?: number | null;
+  paintIds?: number[] | null;
   recipeId?: number | null;
   note?: string | null;
   isDone?: boolean;
@@ -162,7 +188,7 @@ export async function createProject(
       notes: project.notes ?? null,
       steps: project.steps.map((step) => ({
         stage: step.stage,
-        paintId: step.paintId ?? null,
+        paintIds: step.paintIds ?? null,
         recipeId: step.recipeId ?? null,
         note: step.note ?? null,
         isDone: step.isDone ?? false,

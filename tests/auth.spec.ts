@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { API_URL } from './support/api';
 
 test.describe('sign-in', () => {
   test('a visitor sees Sign in; the login page has no navigation tabs', async ({ page }) => {
@@ -47,5 +48,27 @@ test.describe('sign-in', () => {
     await page.goto('/en/explore');
     await page.getByTestId('account-menu').click();
     await expect(page.getByTestId('menu-admin')).toBeVisible();
+  });
+
+  for (const path of ['/en/match', '/en/projects', '/en/shopping-list', '/en/recipes/mix']) {
+    test(`signed out, ${path} redirects to login with callbackUrl`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/en\/login/);
+      const landed = new URL(page.url());
+      expect(landed.pathname).toBe('/en/login');
+      expect(landed.searchParams.get('callbackUrl')).toBe(path);
+    });
+  }
+
+  test('Match API routes answer 401 when called without a token', async ({ request }) => {
+    const matchResponse = await request.post(`${API_URL}/api/v1/paints/match-color`, {
+      data: { r: 100, g: 120, b: 140 },
+    });
+    expect(matchResponse.status()).toBe(401);
+
+    const lookupResponse = await request.get(`${API_URL}/api/v1/paints/lookup`, {
+      params: { barcode: '8429551705974' },
+    });
+    expect(lookupResponse.status()).toBe(401);
   });
 });

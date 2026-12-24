@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { createPaint } from './support/api';
+import { createPaint, makeEan13 } from './support/api';
 import { signIn } from './support/auth';
 
 /** Next keeps the screens you came from alive but hidden, so a test id can match there too: only the visible one counts. */
@@ -174,13 +174,11 @@ test.describe('Admin', () => {
     await expect(page.getByTestId('brand-logo-name')).toHaveText('my-logo.png');
   });
 
-  test('paints: add bottles with barcodes, see them again on edit, remove one', async ({ page, signInAs }) => {
+  test('paints: add bottles with barcodes, see them again on edit, remove one', async ({ page, signInAs }, testInfo) => {
     await signInAs({ role: 'Admin' });
     await page.goto('/en/admin');
     const name = `Bottles Paint ${Date.now().toString(36)}`;
-    const body = `2${Date.now().toString().slice(-11)}`; // 12 digits; the 13th is the check digit
-    const checkDigit = (digits: string) => (10 - (digits.split('').reduce((sum, digit, i) => sum + Number(digit) * (i % 2 ? 3 : 1), 0) % 10)) % 10;
-    const barcode = `${body}${checkDigit(body)}`;
+    const barcode = makeEan13(testInfo.workerIndex);
 
     await byId(page, 'add-paint').click();
     await page.getByTestId('paint-brand').selectOption({ label: 'Vallejo' });
@@ -248,6 +246,43 @@ test.describe('Admin', () => {
     await byId(page, 'paints-search').fill(stamp);
     await expect(rows).toHaveCount(1);
     await expect(rowOf(kept)).toHaveCount(1);
+  });
+
+  test('paints: sorts by name and by barcode without an error', async ({ page, signInAs }) => {
+    await signInAs({ role: 'Admin' });
+    await page.goto('/en/admin');
+
+    const tab = byId(page, 'paints-tab');
+    const rows = byId(page, 'admin-paint-row');
+    await expect(rows.first()).toBeVisible();
+
+    const byNameAsc = page.waitForResponse((response) => response.url().includes('/api/v1/paints') && response.url().includes('sort=name') && response.ok());
+    await byId(page, 'sort-name').click();
+    await byNameAsc;
+    await expect(tab.getByRole('columnheader', { name: 'Name' })).toHaveAttribute('aria-sort', 'ascending');
+    await expect(rows.first()).toBeVisible();
+    await expect(tab.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+
+    const byNameDesc = page.waitForResponse((response) => response.url().includes('/api/v1/paints') && response.url().includes('sort=name') && response.url().includes('reverse=true') && response.ok());
+    await byId(page, 'sort-name').click();
+    await byNameDesc;
+    await expect(tab.getByRole('columnheader', { name: 'Name' })).toHaveAttribute('aria-sort', 'descending');
+    await expect(rows.first()).toBeVisible();
+    await expect(tab.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+
+    const byBarcodeAsc = page.waitForResponse((response) => response.url().includes('/api/v1/paints') && response.url().includes('sort=barcode') && response.ok());
+    await byId(page, 'sort-barcode').click();
+    await byBarcodeAsc;
+    await expect(tab.getByRole('columnheader', { name: 'Barcode' })).toHaveAttribute('aria-sort', 'ascending');
+    await expect(rows.first()).toBeVisible();
+    await expect(tab.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+
+    const byBarcodeDesc = page.waitForResponse((response) => response.url().includes('/api/v1/paints') && response.url().includes('sort=barcode') && response.url().includes('reverse=true') && response.ok());
+    await byId(page, 'sort-barcode').click();
+    await byBarcodeDesc;
+    await expect(tab.getByRole('columnheader', { name: 'Barcode' })).toHaveAttribute('aria-sort', 'descending');
+    await expect(rows.first()).toBeVisible();
+    await expect(tab.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   });
 
   test('paints: pagination moves between pages with Next and Previous', async ({ page, signInAs }) => {
