@@ -2,8 +2,9 @@ import { expect, test } from './fixtures';
 import { CAMERA_RGB, CAMERA_TOLERANCE } from './support/camera';
 
 test.describe('Match', () => {
-  test('a desktop gets a hand-off with a QR code, and never asks for the camera', async ({ page, browserName }, testInfo) => {
+  test('a desktop gets a hand-off with a QR code, and never asks for the camera', async ({ page, signInAs, browserName }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop');
+    await signInAs();
     let askedForCamera = false;
     await page.addInitScript(() => {
       const original = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
@@ -17,8 +18,9 @@ test.describe('Match', () => {
     expect(browserName).toBe('chromium');
   });
 
-  test('a phone shows its camera and matches the color it sees', async ({ page, cameraPaint }, testInfo) => {
+  test('a phone shows its camera and matches the color it sees', async ({ page, signInAs, cameraPaint }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone');
+    await signInAs();
     await page.goto('/en/match');
     await page.getByTestId('start-camera').click(); // the camera opens on a tap, so a refreshed page does not prompt by itself
     await expect(page.getByTestId('camera-video')).toBeVisible();
@@ -61,8 +63,9 @@ test.describe('Match', () => {
     await expect(result.getByTestId('add-to-existences')).toBeDisabled();
   });
 
-  test('a code nobody has says so', async ({ page }, testInfo) => {
+  test('a code nobody has says so', async ({ page, signInAs }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone');
+    await signInAs();
     await page.goto('/en/match');
     await page.getByTestId('mode-scan').click();
     await page.getByTestId('brand-select').click();

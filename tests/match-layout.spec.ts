@@ -2,8 +2,9 @@ import { expect, test } from './fixtures';
 
 // Match on a phone: the three ways in, one capture-button style, a crop that fits the screen, and toasts that go away.
 test.describe('Match layout', () => {
-  test.beforeEach(({ }, testInfo) => {
+  test.beforeEach(async ({ signInAs }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone');
+    await signInAs();
   });
 
   test('the three switches each say what they do', async ({ page }) => {

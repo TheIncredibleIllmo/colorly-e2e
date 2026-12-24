@@ -6,7 +6,8 @@ import { addToExistences, createPaint, listUrl } from './support/api';
 const byId = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:visible`);
 
 test.describe('color ideas and offline lists', () => {
-  test('paint details open the harmonies groups, and picking a paint opens it with a working Back', async ({ page, paints }) => {
+  test('paint details open the harmonies groups, and picking a paint opens it with a working Back', async ({ page, signInAs, paints }) => {
+    await signInAs();
     await page.goto(listUrl(paints[0]));
     await byId(page, 'paint-row').filter({ hasText: paints[0].name }).getByRole('button').first().click();
 
