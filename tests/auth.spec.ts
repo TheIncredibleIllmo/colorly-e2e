@@ -50,7 +50,7 @@ test.describe('sign-in', () => {
     await expect(page.getByTestId('menu-admin')).toBeVisible();
   });
 
-  for (const path of ['/en/match', '/en/projects', '/en/shopping-list', '/en/recipes/mix']) {
+  for (const path of ['/en/match', '/en/projects', '/en/shopping-list', '/en/recipes/mix', '/en/match/wheel']) {
     test(`signed out, ${path} redirects to login with callbackUrl`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(/\/en\/login/);
