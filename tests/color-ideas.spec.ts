@@ -55,6 +55,7 @@ test.describe('color ideas and offline lists', () => {
     await addToExistences(request, person.userId, light.id);
 
     await page.goto('/en/match');
+    await page.getByTestId('mode-measure').click();
     await page.getByTestId('start-camera').click();
     await expect(page.getByTestId('camera-video')).toBeVisible();
     await expect(page.getByTestId('capture-button')).toBeEnabled();
