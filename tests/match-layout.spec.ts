@@ -110,8 +110,9 @@ test.describe('Match layout', () => {
     await expect(announced).toHaveCount(0, { timeout: 6000 }); // the toast goes away on its own
 
     // A client-side change of screen, not a page load: the screen the router kept alive comes back.
-    await page.locator('a[href="/en/explore"]:visible').first().click();
-    await page.locator('a[href="/en/match"]:visible').first().click();
+    await page.locator('[data-testid="nav-explore-tab"]:visible').click();
+    await expect(page).toHaveURL(/\/en\/explore/);
+    await page.locator('[data-testid="nav-match-tab"]:visible').click();
     await expect(page.getByTestId('capture-button')).toBeVisible();
     await page.waitForTimeout(1500); // an absence check: a screen that wrongly re-announces shows its toast a moment after it appears
     expect(await announced.count()).toBe(0); // read once: a retrying check would wait out the toast's 3 seconds and pass
