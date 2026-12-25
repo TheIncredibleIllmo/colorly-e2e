@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { signIn } from './support/auth';
+import { ready } from './support/ready';
 
 const byId = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:visible`);
 
@@ -69,7 +70,9 @@ test.describe('Account', () => {
     await page.goto('/en/account');
     await page.waitForLoadState('networkidle');
     const saved = page.waitForResponse((response) => response.url().endsWith('/users/me/locale') && response.request().method() === 'PATCH');
-    await byId(page, 'account-view').getByRole('button', { name: 'ES' }).click();
+    const spanish = byId(page, 'account-view').getByRole('button', { name: 'ES' });
+    await ready(spanish);
+    await spanish.click();
     expect((await saved).status()).toBe(204);
     await expect(page).toHaveURL(/\/es\/account/);
   });
@@ -79,7 +82,9 @@ test.describe('Account', () => {
     await page.goto('/en/account');
     await page.waitForLoadState('networkidle');
     const saved = page.waitForResponse((response) => response.url().endsWith('/users/me/locale') && response.request().method() === 'PATCH');
-    await byId(page, 'account-view').getByRole('button', { name: 'ES' }).click();
+    const spanish = byId(page, 'account-view').getByRole('button', { name: 'ES' });
+    await ready(spanish);
+    await spanish.click();
     expect((await saved).status()).toBe(204);
 
     // The same person in a fresh browser (no language cookie): the English page switches to Spanish.
