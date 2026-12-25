@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { addToExistences, createPaint, listUrl } from './support/api';
+import { ready } from './support/ready';
 
 /** Next keeps previous screens alive but hidden, so only the visible test id counts. */
 const byId = (page: Page, id: string) => page.locator(`[data-testid="${id}"]:visible`);
@@ -27,6 +28,7 @@ test.describe('color wheel', () => {
   test('a color code, a harmony and a turn of the wheel each change the palette and the address', async ({ page, signInAs }) => {
     await signInAs();
     await page.goto('/en/match/wheel');
+    await ready(byId(page, 'wheel-hex-input'));
 
     await typeHex(page, 'nope');
     await expect(byId(page, 'wheel-hex-error')).toBeVisible();
