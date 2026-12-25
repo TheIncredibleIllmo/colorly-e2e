@@ -35,8 +35,11 @@ test.describe('Account', () => {
     await signInAs();
     await page.goto('/en/account');
     await page.waitForLoadState('networkidle'); // hydrated: the file input's handler is attached
-    await page.getByTestId('photo-file').setInputFiles({ name: 'a.gif', mimeType: 'image/gif', buffer: png() });
-    await expect(page.getByTestId('photo-error')).toContainText('JPEG, PNG or WebP');
+    // On a slow agent the network goes quiet before the page is hydrated, and a file chosen then is ignored: choose again.
+    await expect(async () => {
+      await page.getByTestId('photo-file').setInputFiles({ name: 'a.gif', mimeType: 'image/gif', buffer: png() });
+      await expect(page.getByTestId('photo-error')).toContainText('JPEG, PNG or WebP', { timeout: 1_000 });
+    }).toPass({ timeout: 20_000 });
     await page.getByTestId('photo-file').setInputFiles({ name: 'tiny.png', mimeType: 'image/png', buffer: png() });
     await expect(page.getByTestId('photo-error')).toContainText('too small or too big'); // the size limits are checked in the browser; the copy is messages/en.json "size"
   });
