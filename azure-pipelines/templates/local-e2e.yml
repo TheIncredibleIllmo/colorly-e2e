@@ -99,3 +99,9 @@ steps:
   - script: tail -n 200 "$(Agent.TempDirectory)/apphost.log" "$(Agent.TempDirectory)/web.log"
     displayName: E2E - app logs
     condition: failed()
+
+  # The self-hosted agent is not thrown away after a job: containers left running keep its memory and ports. It runs one
+  # job at a time, so everything except the agent itself belongs to this one.
+  - script: docker ps -a --format '{{.Names}}' | grep -v '^build-agent$' | xargs -r docker rm -fv
+    displayName: E2E - remove the app's containers
+    condition: always()
